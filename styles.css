@@ -1,0 +1,401 @@
+.ah-root {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 0;
+	gap: 8px;
+}
+
+.ah-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 12px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ah-title-group {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.ah-title-icon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--text-muted);
+}
+
+.ah-title {
+	font-weight: 600;
+	font-size: var(--font-ui-medium);
+}
+
+.ah-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.ah-status {
+	font-size: var(--font-ui-smaller);
+	padding: 2px 8px;
+	border-radius: 999px;
+	color: var(--text-muted);
+	background: var(--background-modifier-hover);
+	transition: color 120ms ease, background-color 120ms ease;
+}
+
+.ah-status.is-running {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	font-weight: 600;
+}
+
+.ah-feed {
+	flex: 1;
+	overflow-y: auto;
+	padding: 8px 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.ah-notice {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	text-align: center;
+	padding: 8px;
+}
+
+.ah-msg {
+	padding: 8px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.ah-msg-user {
+	background: var(--background-primary-alt);
+}
+
+.ah-msg-role {
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	color: var(--text-muted);
+	margin-bottom: 4px;
+}
+
+.ah-msg-body {
+	white-space: pre-wrap;
+	font-size: var(--font-ui-small);
+}
+
+.ah-tool {
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px dashed var(--background-modifier-border);
+	background: var(--background-primary);
+	font-size: var(--font-ui-smaller);
+}
+
+.ah-tool-header {
+	display: flex;
+	justify-content: space-between;
+	margin-bottom: 4px;
+}
+
+.ah-tool-name {
+	font-weight: 600;
+	font-family: var(--font-monospace);
+}
+
+.ah-tool-badge {
+	color: var(--text-muted);
+}
+
+.ah-tool-code {
+	margin: 4px 0;
+	padding: 6px;
+	border-radius: 4px;
+	background: var(--background-secondary);
+	overflow-x: auto;
+}
+
+.ah-tool-result {
+	color: var(--text-muted);
+}
+
+.ah-composer {
+	padding: 10px 12px;
+	border-top: 1px solid var(--background-modifier-border);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.ah-input {
+	width: 100%;
+	resize: vertical;
+	min-height: 64px;
+	padding: 8px;
+	border-radius: 6px;
+}
+
+.ah-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.ah-hint {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.ah-buttons {
+	display: flex;
+	gap: 6px;
+}
+
+.ah-model-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+
+
+.ah-header-meta {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.ah-model-badge {
+	font-size: 0.72em;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 150px;
+}
+
+.ah-model-badge.is-hidden {
+	display: none;
+}
+
+
+.ah-reasoning {
+	margin: 4px 0 8px;
+	padding: 6px 8px;
+	border-left: 2px solid var(--interactive-accent);
+	background: var(--background-primary-alt);
+	border-radius: 4px;
+	font-size: 0.85em;
+	color: var(--text-muted);
+}
+
+.ah-reasoning summary {
+	cursor: pointer;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.ah-reasoning-body {
+	margin-top: 6px;
+	white-space: pre-wrap;
+	font-family: var(--font-monospace);
+	font-size: 0.9em;
+}
+
+.ah-context-bar {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+
+.ah-attach-btn {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 26px;
+	padding: 0 9px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
+	line-height: 1;
+	cursor: pointer;
+	transition:
+		background-color 120ms ease,
+		border-color 120ms ease,
+		color 120ms ease;
+}
+
+.ah-attach-btn svg {
+	width: 13px;
+	height: 13px;
+	flex-shrink: 0;
+}
+
+.ah-attach-btn:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--background-modifier-border-hover);
+	color: var(--text-normal);
+}
+
+.ah-attach-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+/* Attached note pills */
+.ah-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px;
+	margin-bottom: 8px;
+}
+
+.ah-chips:empty {
+	display: none;
+}
+
+.ah-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding: 0 6px 0 10px;
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 28%, var(--background-modifier-border));
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+	color: var(--text-normal);
+	font-size: var(--font-ui-smaller);
+	line-height: 1;
+}
+
+.ah-chip-label {
+	max-width: 180px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ah-chip-remove {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	padding: 0;
+	border: none;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 13px;
+	line-height: 1;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease;
+}
+
+.ah-chip-remove:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+/* Primary Send / Stop button */
+.ah-action-btn {
+	border-radius: var(--radius-m);
+	font-weight: 500;
+	padding: 6px 12px;
+	transition:
+		background-color 120ms ease,
+		transform 80ms ease,
+		opacity 120ms ease;
+}
+
+.ah-action-btn:active {
+	transform: scale(0.98);
+}
+
+.ah-chip-skill {
+	border-color: color-mix(in srgb, var(--color-purple) 35%, var(--background-modifier-border));
+	background: color-mix(in srgb, var(--color-purple) 12%, transparent);
+}
+
+.ah-chip-icon {
+	display: inline-flex;
+	align-items: center;
+	color: var(--text-muted);
+}
+
+.ah-chip-icon svg {
+	width: 12px;
+	height: 12px;
+}
+
+.ah-chip-workflow {
+	border-color: color-mix(in srgb, var(--color-cyan) 38%, var(--background-modifier-border));
+	background: color-mix(in srgb, var(--color-cyan) 12%, transparent);
+}
+
+.ah-mcp-list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 8px;
+}
+
+.ah-mcp-card {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	padding: 10px 12px;
+	background: var(--background-secondary);
+}
+
+.ah-mcp-card .setting-item {
+	border-top: none;
+	padding: 0 0 8px 0;
+}
+
+.ah-mcp-fields {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ah-mcp-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	flex: 1 1 160px;
+	min-width: 140px;
+}
+
+.ah-mcp-field-wide {
+	flex: 2 1 260px;
+}
+
+.ah-mcp-field label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.ah-mcp-field input {
+	width: 100%;
+}
+
+.ah-mcp-status {
+	margin-top: 2px;
+}

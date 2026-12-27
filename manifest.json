@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-agent-harness",
+  "name": "Agent Harness",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "An agent harness plugin for Obsidian.",
+  "author": "Leofossilis",
+  "isDesktopOnly": true
+}
