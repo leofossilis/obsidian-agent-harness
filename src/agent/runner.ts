@@ -1,15 +1,12 @@
-import type { App,TFile } from 'obsidian';
+import type { App } from 'obsidian';
 import { streamModel, type ChatMessage } from '../llm/client';
 import { discoverAllMcpTools, formatMcpToolsForPrompt } from '../mcp/client';
-import type { AgentHarnessSettings } from '../settings';
+import { formatMemoriesForPrompt, type VaultVectorMemory } from '../memory/vectorMemory';
+import { getVectorMemoryConfig, type AgentHarnessSettings } from '../settings';
 import { formatSkillsForPrompt, type AgentSkill } from '../skills/loader';
-import {formatMemoriesForPrompt,type VaultVectorMemory,} from '../memory/vectorMemory';
-import { getVectorMemoryConfig } from '../settings';
 
 const BASE_SYSTEM_PROMPT =
 	'You are an Obsidian Agent Harness assistant. Answer clearly and concisely.';
-
-    
 
 export interface HarnessCallbacks {
 	onUserMessage?: (text: string) => void;
@@ -25,7 +22,9 @@ export interface HarnessCallbacks {
 function isAbortError(err: unknown, signal: AbortSignal): boolean {
 	if (signal.aborted) return true;
 	if (err instanceof DOMException && err.name === 'AbortError') return true;
-	return Boolean(err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError');
+	return Boolean(
+		err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError'
+	);
 }
 
 export interface AttachedNoteContext {
@@ -59,7 +58,7 @@ export class AgentHarnessRunner {
 		{ role: 'system', content: BASE_SYSTEM_PROMPT },
 	];
 
-    constructor(
+	constructor(
 		private readonly app: App,
 		private readonly vectorMemory?: VaultVectorMemory
 	) {}
@@ -83,7 +82,7 @@ export class AgentHarnessRunner {
 		settings: AgentHarnessSettings,
 		callbacks: HarnessCallbacks,
 		skills: AgentSkill[] = [],
-        attachedNotes: AttachedNoteContext[] = []
+		attachedNotes: AttachedNoteContext[] = []
 	): Promise<void> {
 		const trimmed = prompt.trim();
 		if (!trimmed) return;
@@ -95,8 +94,10 @@ export class AgentHarnessRunner {
 
 		callbacks.onStatusChange?.('Running', true);
 		callbacks.onUserMessage?.(trimmed);
-		this.history.push({ role: 'user', content: trimmed });
-        
+
+		const userMsg: ChatMessage = { role: 'user', content: trimmed };
+		this.history.push(userMsg);
+		let turnSucceeded = false;
 
 		let stoppedNotified = false;
 		const notifyStopped = () => {
@@ -126,34 +127,37 @@ export class AgentHarnessRunner {
 				mcpBlock = formatMcpToolsForPrompt(mcpTools);
 			}
 
-            // 1. ADD THE MEMORY BLOCK HERE (before systemContent + before the turn loop)
-            let memoryBlock = '';
-            if (settings.memoryEnabled && this.vectorMemory && this.app) {
-                try {
-                    const memConfig = getVectorMemoryConfig(settings);
-                    const matches = await this.vectorMemory.search(this.app, memConfig, trimmed);
-                    if (matches.length > 0) {
-                        memoryBlock = formatMemoriesForPrompt(matches);
-                        const summary = matches
-                            .map((m) => `${m.entry.title} (${m.score.toFixed(2)})`)
-                            .join(', ');
-                        callbacks.onNotice?.(`Memory retrieved (${matches.length}): ${summary}`);
-                    }
-                } catch (err) {
-                    const msg = err instanceof Error ? err.message : String(err);
-                    callbacks.onNotice?.(`Memory warning: ${msg}`);
-                }
-            }
+			let memoryBlock = '';
+			if (settings.memoryEnabled && this.vectorMemory && this.app) {
+				try {
+					const memConfig = getVectorMemoryConfig(settings);
+					const matches = await this.vectorMemory.search(this.app, memConfig, trimmed);
+					if (controller.signal.aborted) {
+						notifyStopped();
+						return;
+					}
+					if (matches.length > 0) {
+						memoryBlock = formatMemoriesForPrompt(matches);
+						const summary = matches
+							.map((m) => `${m.entry.title} (${m.score.toFixed(2)})`)
+							.join(', ');
+						callbacks.onNotice?.(`Memory retrieved (${matches.length}): ${summary}`);
+					}
+				} catch (err) {
+					const msg = err instanceof Error ? err.message : String(err);
+					callbacks.onNotice?.(`Memory warning: ${msg}`);
+				}
+			}
 
-            const attachedBlock = formatAttachedNotesForPrompt(attachedNotes);
+			const attachedBlock = formatAttachedNotesForPrompt(attachedNotes);
 
 			const systemContent = [
-                BASE_SYSTEM_PROMPT, 
-                skillBlock, 
-                mcpBlock, 
-                memoryBlock,
-                attachedBlock,
-            ]
+				BASE_SYSTEM_PROMPT,
+				skillBlock,
+				mcpBlock,
+				memoryBlock,
+				attachedBlock,
+			]
 				.filter(Boolean)
 				.join('\n\n');
 
@@ -193,10 +197,10 @@ export class AgentHarnessRunner {
 				);
 
 				if (controller.signal.aborted) {
-					// Finalize whatever partial output arrived so the UI isn't stuck in streaming state.
 					const partial = (result.text ?? streamedText).trim();
-					if (partial || streamedReasoning.trim()) {
-						callbacks.onAssistantMessage?.(partial, result.reasoning ?? streamedReasoning);
+					const partialReasoning = (result.reasoning ?? streamedReasoning).trim() || undefined;
+					if (partial || partialReasoning) {
+						callbacks.onAssistantMessage?.(partial, partialReasoning);
 					}
 					notifyStopped();
 					return;
@@ -206,6 +210,7 @@ export class AgentHarnessRunner {
 				const finalReasoning = (result.reasoning ?? streamedReasoning).trim() || undefined;
 
 				if (!finalText) {
+					callbacks.onAssistantMessage?.('', finalReasoning);
 					callbacks.onNotice?.(
 						`Model (${result.model || settings.model}) returned an empty response.`
 					);
@@ -214,6 +219,7 @@ export class AgentHarnessRunner {
 
 				this.history.push({ role: 'assistant', content: finalText });
 				callbacks.onAssistantMessage?.(finalText, finalReasoning);
+				turnSucceeded = true;
 				break;
 			}
 		} catch (err) {
@@ -225,12 +231,16 @@ export class AgentHarnessRunner {
 			console.error('[AgentHarnessRunner]', err);
 			callbacks.onNotice?.(`Error: ${message}`);
 		} finally {
+			if (!turnSucceeded) {
+				const idx = this.history.lastIndexOf(userMsg);
+				if (idx !== -1) {
+					this.history.splice(idx, 1);
+				}
+			}
 			if (this.abortController === controller) {
 				this.abortController = null;
 			}
 			callbacks.onStatusChange?.('Idle', false);
 		}
 	}
-    
-        
 }

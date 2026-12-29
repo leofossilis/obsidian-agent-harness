@@ -1,23 +1,27 @@
 import {
 	Component,
 	ItemView,
+	MarkdownRenderer,
+	MarkdownView,
 	Notice,
 	TFile,
 	setIcon,
-	MarkdownRenderer,
 	type WorkspaceLeaf,
 } from 'obsidian';
 import { AgentHarnessRunner, type AttachedNoteContext } from '../agent/runner';
 import type AgentHarnessPlugin from '../main';
 import { VaultVectorMemory } from '../memory/vectorMemory';
 import { getVectorMemoryConfig } from '../settings';
-import { loadVaultSkills, selectActiveSkills } from '../skills/loader';
+import { loadVaultSkills, selectActiveSkills, type AgentSkill } from '../skills/loader';
 import { MarkdownConversationStore } from '../storage/conversationStore';
+import {
+	DEFAULT_WORKFLOWS,
+	loadVaultWorkflows,
+	renderWorkflowPrompt,
+	type AgentWorkflow,
+} from '../workflows/workflows';
 import { NoteSuggestModal } from './NoteSuggestModal';
 import { SkillSuggestModal } from './SkillSuggestModal';
-import type { AgentSkill } from '../skills/loader';
-import {DEFAULT_WORKFLOWS,loadVaultWorkflows,renderWorkflowPrompt,type AgentWorkflow,
-} from '../workflows/workflows';
 import { WorkflowSuggestModal } from './WorkflowSuggestModal';
 
 export const AGENT_HARNESS_VIEW_TYPE = 'agent-harness-view';
@@ -44,17 +48,22 @@ export class AgentHarnessView extends ItemView {
 	private feedEl: HTMLElement | null = null;
 	private inputEl: HTMLTextAreaElement | null = null;
 	private actionBtnEl: HTMLButtonElement | null = null;
-	
+	private actionBtnIconEl: HTMLElement | null = null;
+	private actionBtnLabelEl: HTMLElement | null = null;
+	private modelSelectEl: HTMLSelectElement | null = null;
+	private modelOverride: string | null = null;
+
 	private isRunning = false;
 	private activeStream: ActiveStreamState | null = null;
 	private renderComponent = new Component();
 
+	private contextChipsEl: HTMLElement | null = null;
+	private activeNoteBtnEl: HTMLButtonElement | null = null;
+	private useActiveNote = false;
+	private lastActiveMarkdownFile: TFile | null = null;
 	private selectedSkills: AgentSkill[] = [];
 	private attachedFiles: TFile[] = [];
-	private chipsEl: HTMLElement | null = null;
-	private skillChipsEl: HTMLElement | null = null;
 	private activeWorkflow: AgentWorkflow | null = null;
-	private workflowChipEl: HTMLElement | null = null;
 
 	constructor(leaf: WorkspaceLeaf, plugin: AgentHarnessPlugin) {
 		super(leaf);
@@ -77,15 +86,112 @@ export class AgentHarnessView extends ItemView {
 	override async onOpen(): Promise<void> {
 		this.renderComponent = new Component();
 		this.renderComponent.load();
+
+		const initialFile = this.app.workspace.getActiveViewOfType(MarkdownView)?.file ?? null;
+		if (initialFile) {
+			this.lastActiveMarkdownFile = initialFile;
+		}
+
+		this.registerEvent(
+			this.app.workspace.on('active-leaf-change', () => {
+				const mdView = this.app.workspace.getActiveViewOfType(MarkdownView);
+				if (mdView?.file) {
+					this.lastActiveMarkdownFile = mdView.file;
+				}
+				this.syncActiveNoteToggle();
+				if (this.useActiveNote) {
+					this.renderContextStrip();
+				}
+			})
+		);
+
+		this.registerEvent(
+			this.app.workspace.on('file-open', (file) => {
+				if (file instanceof TFile && file.extension === 'md') {
+					this.lastActiveMarkdownFile = file;
+				}
+				this.syncActiveNoteToggle();
+				if (this.useActiveNote) {
+					this.renderContextStrip();
+				}
+			})
+		);
+
 		this.render();
 	}
 
 	override async onClose(): Promise<void> {
 		this.runner.stop();
 		this.renderComponent.unload();
+		this.statusEl = null;
+		this.modelEl = null;
 		this.readyNoticeEl = null;
+		this.feedEl = null;
+		this.inputEl = null;
+		this.actionBtnEl = null;
+		this.actionBtnIconEl = null;
+		this.actionBtnLabelEl = null;
+		this.contextChipsEl = null;
+		this.activeNoteBtnEl = null;
+		this.useActiveNote = false;
+		this.lastActiveMarkdownFile = null;
 		this.activeStream = null;
-		this.chipsEl = null;
+		this.modelSelectEl = null;
+	}
+
+	private getEffectiveModel(): string {
+		return (this.modelOverride ?? this.plugin.settings.model).trim();
+	}
+
+	private getConfiguredModels(): string[] {
+		const raw = this.plugin.settings as unknown as Record<string, unknown>;
+		const keys = ['availableModels', 'models', 'customModels', 'modelPresets'];
+		const found: string[] = [];
+
+		for (const key of keys) {
+			const val = raw[key];
+			if (Array.isArray(val)) {
+				for (const item of val) {
+					if (typeof item === 'string' && item.trim()) {
+						found.push(item.trim());
+					}
+				}
+			} else if (typeof val === 'string' && val.trim()) {
+				for (const part of val.split(',')) {
+					if (part.trim()) found.push(part.trim());
+				}
+			}
+		}
+
+		return found;
+	}
+
+	private populateModelSelect(): void {
+		const select = this.modelSelectEl;
+		if (!select) return;
+
+		const defaultModel = this.plugin.settings.model.trim();
+		const configuredModels = this.getConfiguredModels();
+
+		const candidates = Array.from(
+			new Set(
+				[defaultModel, ...configuredModels, this.modelOverride ?? '']
+					.map((m) => m.trim())
+					.filter(Boolean)
+			)
+		);
+
+		select.empty();
+		select.createEl('option', {
+			value: '',
+			text: defaultModel ? `Default (${defaultModel})` : 'Default model',
+		});
+
+		for (const model of candidates) {
+			select.createEl('option', { value: model, text: model });
+		}
+
+		select.value = this.modelOverride ?? '';
 	}
 
 	private render(): void {
@@ -112,85 +218,86 @@ export class AgentHarnessView extends ItemView {
 				: this.feedEl.createDiv({ cls: 'ah-notice' });
 		this.refreshHeaderMeta();
 
-		// Composer: Enter sends, Shift+Enter inserts newline, single Send/Stop control
+		// Composer: Enter sends, Shift+Enter inserts newline, context bar, footer row
 		const composer = root.createDiv('ah-composer');
 
 		const contextBar = composer.createDiv({ cls: 'ah-context-bar' });
 
-		const activeBtn = contextBar.createEl('button', {
-			cls: 'ah-attach-btn',
-			attr: { type: 'button', 'aria-label': 'Attach active note' },
+		// Dropdown wrapper with leading Lucide icon
+		const selectWrap = contextBar.createDiv({ cls: 'ah-context-select-wrap' });
+		const selectIcon = selectWrap.createSpan({ cls: 'ah-context-select-icon' });
+		setIcon(selectIcon, 'list-plus');
+
+		const contextSelect = selectWrap.createEl('select', {
+			cls: 'dropdown ah-context-select',
+			attr: { 'aria-label': 'Add context' },
 		});
-		activeBtn.setText('+ Active note');
-		activeBtn.addEventListener('click', () => {
-			const active = this.app.workspace.getActiveFile();
-			if (!active || active.extension !== 'md') {
-				new Notice('No active Markdown note to attach.');
+		contextSelect.createEl('option', { value: '', text: 'Context…' });
+		contextSelect.createEl('option', { value: 'attach-note', text: 'Attach note' });
+		contextSelect.createEl('option', { value: 'skill', text: 'Skill' });
+		contextSelect.createEl('option', { value: 'workflow', text: 'Workflow' });
+
+		// '@' toggle for the active note (default: false)
+		this.activeNoteBtnEl = contextBar.createEl('button', {
+			cls: 'ah-active-note-btn',
+			attr: {
+				type: 'button',
+				'aria-label': 'Include active note',
+				'aria-pressed': 'false',
+				title: 'Include active note (@)',
+			},
+		});
+		setIcon(this.activeNoteBtnEl, 'at-sign');
+		this.syncActiveNoteToggle();
+
+		this.activeNoteBtnEl.addEventListener('click', () => {
+			this.useActiveNote = !this.useActiveNote;
+			this.syncActiveNoteToggle();
+			this.renderContextStrip();
+		});
+
+		// Inline selected items right beside the dropdown & '@' toggle
+		this.contextChipsEl = contextBar.createDiv({ cls: 'ah-context-selected' });
+		this.renderContextStrip();
+
+		contextSelect.addEventListener('change', async () => {
+			const action = contextSelect.value;
+			contextSelect.value = '';
+			if (!action) return;
+
+			if (action === 'attach-note') {
+				new NoteSuggestModal(this.app, (file) => {
+					this.addAttachedFile(file);
+				}).open();
 				return;
 			}
-			this.addAttachedFile(active);
-		});
 
-		const attachBtn = contextBar.createEl('button', {
-			cls: 'ah-attach-btn',
-			attr: { type: 'button', 'aria-label': 'Attach note' },
-		});
-		setIcon(attachBtn, 'paperclip');
-		attachBtn.createSpan({ text: ' Attach note' });
-		attachBtn.addEventListener('click', () => {
-			new NoteSuggestModal(this.app, (file) => this.addAttachedFile(file)).open();
-		});
-
-
-		const skillBtn = contextBar.createEl('button', {
-			cls: 'ah-attach-btn',
-			attr: { type: 'button', 'aria-label': 'Select skill' },
-		});
-		setIcon(skillBtn, 'sparkles');
-		skillBtn.createSpan({ text: ' Skills' });
-		skillBtn.addEventListener('click', async () => {
-			const allSkills = await loadVaultSkills(
-				this.app,
-				this.plugin.settings.skillsFolder
-			);
-			if (allSkills.length === 0) {
-				new Notice(`No skills found in ${this.plugin.settings.skillsFolder || 'skills folder'}.`);
+			if (action === 'skill') {
+				const skills = await loadVaultSkills(this.app, this.plugin.settings.skillsFolder);
+				if (!skills.length) {
+					new Notice('No skills found.');
+					return;
+				}
+				new SkillSuggestModal(this.app, skills, (skill) => {
+					this.addSelectedSkill(skill);
+				}).open();
 				return;
 			}
-			new SkillSuggestModal(this.app, allSkills, (skill) => {
-				this.addSelectedSkill(skill);
-			}).open();
+
+			if (action === 'workflow') {
+				const vaultWorkflows = await loadVaultWorkflows(
+					this.app,
+					this.plugin.settings.workflowsFolder,
+					DEFAULT_WORKFLOWS
+				);
+				const customWorkflows = this.plugin.settings.customWorkflows ?? [];
+				const combined = [...customWorkflows, ...vaultWorkflows];
+				new WorkflowSuggestModal(this.app, combined, (wf) => {
+					this.activeWorkflow = wf;
+					this.renderContextStrip();
+				}).open();
+			}
 		});
-
-		
-
-		const workflowBtn = contextBar.createEl('button', {
-			cls: 'ah-attach-btn',
-			attr: { type: 'button', 'aria-label': 'Select workflow' },
-		});
-		setIcon(workflowBtn, 'workflow');
-		workflowBtn.createSpan({ text: ' Workflows' });
-		workflowBtn.addEventListener('click', async () => {
-			const vaultWorkflows = await loadVaultWorkflows(
-				this.app,
-				this.plugin.settings.workflowsFolder,
-				DEFAULT_WORKFLOWS
-			);
-			const combined = [...this.plugin.settings.customWorkflows, ...vaultWorkflows];
-			new WorkflowSuggestModal(this.app, combined, (wf) => {
-				this.activeWorkflow = wf;
-				this.renderWorkflowChip();
-			}).open();
-		});
-
-		this.workflowChipEl = composer.createDiv({ cls: 'ah-chips' });
-		this.renderWorkflowChip();
-
-		this.skillChipsEl = composer.createDiv({ cls: 'ah-chips' });
-		this.renderSkillChips();
-
-		this.chipsEl = composer.createDiv({ cls: 'ah-chips' });
-		this.renderAttachedChips();
 
 		this.inputEl = composer.createEl('textarea', {
 			cls: 'ah-input',
@@ -211,10 +318,29 @@ export class AgentHarnessView extends ItemView {
 			}
 		});
 
-		this.actionBtnEl = composer.createEl('button', {
-			cls: 'mod-cta ah-action-btn',
-			text: 'Send',
+		// Footer row: model selector on the left, Send/Stop button on the right
+		const footerRow = composer.createDiv({ cls: 'ah-footer-row' });
+
+		this.modelSelectEl = footerRow.createEl('select', {
+			cls: 'dropdown ah-model-select',
+			attr: { 'aria-label': 'Select model' },
 		});
+		this.populateModelSelect();
+
+		this.modelSelectEl.addEventListener('change', () => {
+			const value = this.modelSelectEl?.value ?? '';
+			this.modelOverride = value || null;
+			this.refreshHeaderMeta();
+		});
+
+		this.actionBtnEl = footerRow.createEl('button', {
+			cls: 'mod-cta ah-action-btn',
+			attr: { type: 'button', 'aria-label': 'Send' },
+		});
+		this.actionBtnIconEl = this.actionBtnEl.createSpan({ cls: 'ah-action-icon' });
+		this.actionBtnLabelEl = this.actionBtnEl.createSpan({ cls: 'ah-action-label', text: 'Send' });
+		setIcon(this.actionBtnIconEl, 'send');
+
 		this.actionBtnEl.addEventListener('click', () => {
 			if (this.isRunning) {
 				this.runner.stop();
@@ -224,24 +350,43 @@ export class AgentHarnessView extends ItemView {
 		});
 	}
 
+	private syncActiveNoteToggle(): void {
+		const btn = this.activeNoteBtnEl;
+		if (!btn) return;
+		const { file } = this.getActiveMarkdownContext();
+		btn.toggleClass('is-active', this.useActiveNote);
+		btn.setAttribute('aria-pressed', String(this.useActiveNote));
+		btn.title = this.useActiveNote
+			? file
+				? `Active note included: ${file.basename} (click to disable)`
+				: 'Active note enabled (no active Markdown note)'
+			: 'Include active note (@)';
+	}
+
 	public refreshHeaderMeta(): void {
 		const provider = this.plugin.settings.provider;
-		const model = this.plugin.settings.model.trim() || 'no model set';
+		const activeModel = this.getEffectiveModel() || 'no model set';
 		const show = this.plugin.settings.showDefaultModelInSidebar;
 
+		this.populateModelSelect();
+		this.syncActiveNoteToggle();
+		if (this.useActiveNote) {
+			this.renderContextStrip();
+		}
+
 		if (this.modelEl) {
-			if (!show || !this.plugin.settings.model.trim()) {
+			if (!show || !this.getEffectiveModel()) {
 				this.modelEl.setText('');
 				this.modelEl.toggleClass('is-hidden', true);
 			} else {
-				this.modelEl.setText(model);
-				this.modelEl.title = `Default model (${provider}): ${model}`;
+				this.modelEl.setText(activeModel);
+				this.modelEl.title = `Active model (${provider}): ${activeModel}`;
 				this.modelEl.toggleClass('is-hidden', false);
 			}
 		}
 
 		if (this.readyNoticeEl) {
-			this.readyNoticeEl.setText(`Ready (${provider} · ${model})`);
+			this.readyNoticeEl.setText(`Ready (${provider} · ${activeModel})`);
 		}
 	}
 
@@ -256,9 +401,18 @@ export class AgentHarnessView extends ItemView {
 		}
 
 		if (this.actionBtnEl) {
-			this.actionBtnEl.setText(running ? 'Stop' : 'Send');
+			const btnLabel = running ? 'Stop' : 'Send';
+			this.actionBtnEl.setAttribute('aria-label', btnLabel);
 			this.actionBtnEl.toggleClass('mod-warning', running);
 			this.actionBtnEl.toggleClass('mod-cta', !running);
+
+			if (this.actionBtnLabelEl) {
+				this.actionBtnLabelEl.setText(btnLabel);
+			}
+			if (this.actionBtnIconEl) {
+				this.actionBtnIconEl.empty();
+				setIcon(this.actionBtnIconEl, running ? 'square' : 'send');
+			}
 		}
 	}
 
@@ -363,88 +517,133 @@ export class AgentHarnessView extends ItemView {
 		}
 	}
 
+	private getActiveMarkdownContext(): {
+		file?: TFile;
+		selection?: string;
+	} {
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const file = view?.file ?? this.lastActiveMarkdownFile ?? undefined;
+		const selection = view?.editor?.getSelection() ?? '';
+		return { file, selection };
+	}
+
 	private addAttachedFile(file: TFile): void {
 		if (this.attachedFiles.some((f) => f.path === file.path)) return;
 		this.attachedFiles.push(file);
-		this.renderAttachedChips();
+		this.renderContextStrip();
 	}
 
 	private removeAttachedFile(path: string): void {
 		this.attachedFiles = this.attachedFiles.filter((f) => f.path !== path);
-		this.renderAttachedChips();
+		this.renderContextStrip();
 	}
 
 	private addSelectedSkill(skill: AgentSkill): void {
-	if (this.selectedSkills.some((s) => s.name === skill.name)) return;
-	this.selectedSkills.push(skill);
-	this.renderSkillChips();
-}
+		if (this.selectedSkills.some((s) => s.name === skill.name)) return;
+		this.selectedSkills.push(skill);
+		this.renderContextStrip();
+	}
 
 	private removeSelectedSkill(name: string): void {
 		this.selectedSkills = this.selectedSkills.filter((s) => s.name !== name);
-		this.renderSkillChips();
+		this.renderContextStrip();
 	}
 
-	private renderSkillChips(): void {
-		if (!this.skillChipsEl) return;
-		this.skillChipsEl.empty();
+	private renderContextStrip(): void {
+		const container = this.contextChipsEl;
+		if (!container) return;
+		container.empty();
 
-		for (const skill of this.selectedSkills) {
-			const chip = this.skillChipsEl.createDiv({ cls: 'ah-chip ah-chip-skill' });
-			const icon = chip.createSpan({ cls: 'ah-chip-icon' });
-			setIcon(icon, 'sparkles');
-			chip.createSpan({ text: skill.name, cls: 'ah-chip-label' });
-			const removeBtn = chip.createEl('button', {
-				text: '×',
-				cls: 'ah-chip-remove',
-				attr: { type: 'button', 'aria-label': `Remove ${skill.name}` },
-			});
-			removeBtn.addEventListener('click', () => this.removeSelectedSkill(skill.name));
+		const activeFile = this.getActiveMarkdownContext().file;
+
+		if (this.activeWorkflow) {
+			const workflow = this.activeWorkflow;
+			this.appendContextChip(
+				container,
+				'workflow',
+				'workflow',
+				workflow.name,
+				() => {
+					if (this.activeWorkflow === workflow) {
+						this.activeWorkflow = null;
+						this.renderContextStrip();
+					}
+				},
+				workflow.description ?? workflow.name
+			);
 		}
-	}
 
-	private renderAttachedChips(): void {
-		if (!this.chipsEl) return;
-		this.chipsEl.empty();
+		if (this.useActiveNote && activeFile) {
+			this.appendContextChip(
+				container,
+				'note',
+				'at-sign',
+				activeFile.basename,
+				() => {
+					this.useActiveNote = false;
+					this.syncActiveNoteToggle();
+					this.renderContextStrip();
+				},
+				`${activeFile.path} (active note @)`
+			);
+		}
 
 		for (const file of this.attachedFiles) {
-			const chip = this.chipsEl.createDiv({ cls: 'ah-chip' });
-			chip.createSpan({ text: file.basename, cls: 'ah-chip-label' });
-			const removeBtn = chip.createEl('button', {
-				text: '×',
-				cls: 'ah-chip-remove',
-				attr: { type: 'button', 'aria-label': `Remove ${file.basename}` },
-			});
-			removeBtn.addEventListener('click', () => this.removeAttachedFile(file.path));
+			const isActive = activeFile?.path === file.path;
+			this.appendContextChip(
+				container,
+				'note',
+				isActive ? 'file-check' : 'file-text',
+				file.basename,
+				() => this.removeAttachedFile(file.path),
+				isActive ? `${file.path} (active note)` : file.path
+			);
+		}
+
+		for (const skill of this.selectedSkills) {
+			this.appendContextChip(
+				container,
+				'skill',
+				'sparkles',
+				skill.name,
+				() => this.removeSelectedSkill(skill.name),
+				skill.description ?? skill.name
+			);
 		}
 	}
 
-	private renderWorkflowChip(): void {
-		if (!this.workflowChipEl) return;
-		this.workflowChipEl.empty();
-
-		if (!this.activeWorkflow) return;
-
-		const chip = this.workflowChipEl.createDiv({ cls: 'ah-chip ah-chip-workflow' });
+	private appendContextChip(
+		parent: HTMLElement,
+		kind: 'note' | 'skill' | 'workflow',
+		iconName: string,
+		label: string,
+		onRemove: () => void,
+		title?: string
+	): void {
+		const chip = parent.createDiv({ cls: `ah-chip ah-chip-${kind}` });
 		const icon = chip.createSpan({ cls: 'ah-chip-icon' });
-		setIcon(icon, 'workflow');
-		chip.createSpan({ text: this.activeWorkflow.name, cls: 'ah-chip-label' });
+		setIcon(icon, iconName);
+
+		const text = chip.createSpan({ cls: 'ah-chip-label', text: label });
+		text.title = title ?? label;
 
 		const removeBtn = chip.createEl('button', {
 			text: '×',
 			cls: 'ah-chip-remove',
-			attr: { type: 'button', 'aria-label': `Remove workflow ${this.activeWorkflow.name}` },
+			attr: { type: 'button', 'aria-label': `Remove ${label}` },
 		});
-		removeBtn.addEventListener('click', () => {
-			this.activeWorkflow = null;
-			this.renderWorkflowChip();
-		});
+		removeBtn.addEventListener('click', onRemove);
 	}
 
 	private async handleRun(): Promise<void> {
+		const effectiveModel = this.getEffectiveModel();
+		const runSettings = effectiveModel
+			? { ...this.plugin.settings, model: effectiveModel }
+			: this.plugin.settings;
+
 		if (!this.inputEl || this.isRunning) return;
 		const prompt = this.inputEl.value.trim();
-		if (!prompt) return;
+		if (!prompt && !this.activeWorkflow) return;
 
 		this.inputEl.value = '';
 
@@ -454,8 +653,12 @@ export class AgentHarnessView extends ItemView {
 			autoMatch: this.plugin.settings.autoMatchSkills,
 		});
 
+		const workflowSkills = this.activeWorkflow?.skills
+			? allSkills.filter((s) => this.activeWorkflow!.skills!.includes(s.name))
+			: [];
+
 		const skillMap = new Map<string, AgentSkill>();
-		for (const s of [...this.selectedSkills, ...autoSkills]) {
+		for (const s of [...this.selectedSkills, ...workflowSkills, ...autoSkills]) {
 			skillMap.set(s.name, s);
 		}
 		const activeSkills = Array.from(skillMap.values());
@@ -464,8 +667,22 @@ export class AgentHarnessView extends ItemView {
 			this.appendSystemNotice(`Skills active: ${activeSkills.map((s) => s.name).join(', ')}`);
 		}
 
-		const attachedNotes: AttachedNoteContext[] = [];
+		const { file: activeFile, selection } = this.getActiveMarkdownContext();
+		const shouldIncludeActiveNote =
+			Boolean(activeFile) &&
+			(this.useActiveNote || Boolean(this.activeWorkflow?.includeActiveNote));
+
+		const filesByPath = new Map<string, TFile>();
+		if (shouldIncludeActiveNote && activeFile) {
+			filesByPath.set(activeFile.path, activeFile);
+		}
 		for (const file of this.attachedFiles) {
+			filesByPath.set(file.path, file);
+		}
+		const filesToRead = Array.from(filesByPath.values());
+
+		const attachedNotes: AttachedNoteContext[] = [];
+		for (const file of filesToRead) {
 			try {
 				const content = await this.app.vault.cachedRead(file);
 				attachedNotes.push({ path: file.path, content });
@@ -480,12 +697,28 @@ export class AgentHarnessView extends ItemView {
 			);
 		}
 
+		let effectivePrompt = prompt;
+		if (this.activeWorkflow) {
+			const activeNoteCtx = activeFile
+				? attachedNotes.find((n) => n.path === activeFile.path)
+				: attachedNotes[0];
+
+			effectivePrompt = renderWorkflowPrompt(this.activeWorkflow, {
+				userPrompt: prompt,
+				activeNotePath: activeNoteCtx?.path ?? activeFile?.path,
+				activeNoteContent: activeNoteCtx?.content,
+				selectionText: selection,
+				attachedNotePaths: attachedNotes.map((n) => n.path),
+			});
+			this.appendSystemNotice(`Workflow: ${this.activeWorkflow.name}`);
+		}
+
 		let lastAssistantText = '';
 		let lastReasoning: string | undefined;
 
 		await this.runner.run(
-			prompt,
-			this.plugin.settings,
+			effectivePrompt,
+			runSettings,
 			{
 				onStatusChange: (label, running) => this.setStatus(label, running),
 				onUserMessage: (text) => this.appendMessage('user', text),
@@ -504,6 +737,9 @@ export class AgentHarnessView extends ItemView {
 			attachedNotes
 		);
 
+		this.activeWorkflow = null;
+		this.renderContextStrip();
+
 		let savedPath: string | null = null;
 
 		if (!this.plugin.settings.saveConversationsAsMarkdown) {
@@ -520,12 +756,12 @@ export class AgentHarnessView extends ItemView {
 						includeReasoning: this.plugin.settings.saveReasoningInMarkdown,
 					},
 					{
-						userPrompt: prompt,
+						userPrompt: prompt || effectivePrompt,
 						assistantText: lastAssistantText,
 						reasoning: lastReasoning,
 						skillsUsed: activeSkills.map((s) => s.name),
-						provider: this.plugin.settings.provider,
-						model: this.plugin.settings.model,
+						provider: runSettings.provider,
+						model: runSettings.model,
 					}
 				);
 				if (savedPath) {
@@ -544,8 +780,8 @@ export class AgentHarnessView extends ItemView {
 				await this.vectorMemory.upsertMemory(this.app, memConfig, {
 					id: savedPath ?? `turn-${Date.now()}`,
 					source: 'conversation',
-					title: prompt.slice(0, 60),
-					text: `User: ${prompt}\nAssistant: ${lastAssistantText}`,
+					title: (prompt || effectivePrompt).slice(0, 60),
+					text: `User: ${prompt || effectivePrompt}\nAssistant: ${lastAssistantText}`,
 				});
 			} catch (err) {
 				console.warn('[AgentHarness] Failed to index memory:', err);

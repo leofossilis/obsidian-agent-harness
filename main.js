@@ -24,7 +24,7 @@ __export(main_exports, {
   normalizeSkillsFolder: () => normalizeSkillsFolder2
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian12 = require("obsidian");
+var import_obsidian13 = require("obsidian");
 
 // src/views/AgentHarnessView.ts
 var import_obsidian11 = require("obsidian");
@@ -338,114 +338,8 @@ function formatMcpToolsForPrompt(tools) {
   ].join("\n");
 }
 
-// src/skills/loader.ts
-var import_obsidian3 = require("obsidian");
-function normalizeSkillsFolder(folder) {
-  const cleaned = (folder ?? "").trim().replace(/^\/+|\/+$/g, "");
-  return cleaned ? (0, import_obsidian3.normalizePath)(cleaned) : "Skills";
-}
-function parseFrontmatter(raw) {
-  const match = raw.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
-  if (!match) {
-    return { meta: {}, body: raw.trim() };
-  }
-  const [, fmBlock, body] = match;
-  const meta = {};
-  let currentKey = null;
-  for (const line of (fmBlock ?? "").split(/\r?\n/)) {
-    const listMatch = line.match(/^\s*-\s+(.+)$/);
-    if (listMatch && currentKey) {
-      const existing = meta[currentKey];
-      const arr = Array.isArray(existing) ? existing : [];
-      arr.push(listMatch[1].trim().replace(/^["']|["']$/g, ""));
-      meta[currentKey] = arr;
-      continue;
-    }
-    const kvMatch = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
-    if (!kvMatch) continue;
-    const key = kvMatch[1].trim();
-    const rawVal = kvMatch[2].trim();
-    currentKey = key;
-    if (!rawVal) {
-      meta[key] = [];
-    } else if (rawVal === "true" || rawVal === "false") {
-      meta[key] = rawVal === "true";
-    } else if (rawVal.startsWith("[") && rawVal.endsWith("]")) {
-      meta[key] = rawVal.slice(1, -1).split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
-    } else {
-      meta[key] = rawVal.replace(/^["']|["']$/g, "");
-    }
-  }
-  return { meta, body: (body ?? "").trim() };
-}
-async function loadVaultSkills(app, skillsFolder) {
-  const folder = (0, import_obsidian3.normalizePath)(skillsFolder.trim() || "Skills");
-  const files = app.vault.getMarkdownFiles().filter((f) => {
-    const p = (0, import_obsidian3.normalizePath)(f.path);
-    if (!(p === folder || p.startsWith(`${folder}/`))) return false;
-    return f.name === "SKILL.md" || !p.includes("/references/");
-  });
-  const skills = [];
-  for (const file of files) {
-    const raw = await app.vault.cachedRead(file);
-    const { meta, body } = parseFrontmatter(raw);
-    if (!body) continue;
-    const fallbackName = file.name.toLowerCase() === "skill.md" ? file.parent?.name || file.basename : file.basename;
-    const name = typeof meta.name === "string" && meta.name ? meta.name : fallbackName;
-    const description = typeof meta.description === "string" ? meta.description : "";
-    const triggers = Array.isArray(meta.triggers) ? meta.triggers.map((t) => t.toLowerCase()) : [];
-    const alwaysOn = meta.alwaysOn === true;
-    skills.push({
-      id: (0, import_obsidian3.normalizePath)(file.path),
-      name,
-      description,
-      path: file.path,
-      triggers,
-      alwaysOn,
-      body
-    });
-  }
-  return skills.sort((a, b) => a.name.localeCompare(b.name));
-}
-function selectActiveSkills(skills, prompt, options = {}) {
-  const enabledSet = options.enabledIds ? new Set(options.enabledIds) : null;
-  const autoMatch = options.autoMatch ?? true;
-  const maxSkills = options.maxSkills ?? 4;
-  const q = prompt.toLowerCase();
-  const selected = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const skill of skills) {
-    const explicitlyEnabled = enabledSet ? enabledSet.has(skill.id) : true;
-    const matchedTrigger = autoMatch && (skill.alwaysOn || skill.triggers.some((t) => t.length > 1 && q.includes(t)));
-    if (explicitlyEnabled || matchedTrigger) {
-      if (!seen.has(skill.id)) {
-        seen.add(skill.id);
-        selected.push(skill);
-      }
-    }
-    if (selected.length >= maxSkills) break;
-  }
-  return selected;
-}
-function formatSkillsForPrompt(skills) {
-  if (!skills.length) return "";
-  const blocks = skills.map(
-    (s) => [
-      `### Skill: ${s.name}`,
-      s.description ? `Description: ${s.description}` : "",
-      s.body
-    ].filter(Boolean).join("\n")
-  );
-  return [
-    "## Active Vault Skills",
-    "Follow these instructions when applicable to the user request:",
-    "",
-    blocks.join("\n\n---\n\n")
-  ].join("\n");
-}
-
 // src/memory/vectorMemory.ts
-var import_obsidian4 = require("obsidian");
+var import_obsidian3 = require("obsidian");
 async function inspectMemoryIndex(app, config) {
   const path = normalizeMemoryIndexPath(config.indexPath);
   const exists = await app.vault.adapter.exists(path);
@@ -477,7 +371,7 @@ async function inspectMemoryIndex(app, config) {
 }
 function normalizeMemoryIndexPath(path) {
   const cleaned = (path ?? "").trim().replace(/^\/+/, "");
-  return (0, import_obsidian4.normalizePath)(cleaned || "Model/memory-index.json");
+  return (0, import_obsidian3.normalizePath)(cleaned || "Model/memory-index.json");
 }
 function normalizeBaseUrl2(url) {
   return url.trim().replace(/\/+$/, "");
@@ -494,7 +388,7 @@ async function embedText(config, input) {
   if (config.apiKey?.trim()) {
     headers["Authorization"] = `Bearer ${config.apiKey.trim()}`;
   }
-  const res = await (0, import_obsidian4.requestUrl)({
+  const res = await (0, import_obsidian3.requestUrl)({
     url,
     method: "POST",
     headers,
@@ -633,7 +527,7 @@ var VaultVectorMemory = class {
       throw new Error("Vector memory is disabled in settings.");
     }
     await this.load(app, config);
-    const folderPrefix = options?.folder ? (0, import_obsidian4.normalizePath)(options.folder.trim()).replace(/\/+$/, "") + "/" : "";
+    const folderPrefix = options?.folder ? (0, import_obsidian3.normalizePath)(options.folder.trim()).replace(/\/+$/, "") + "/" : "";
     const files = app.vault.getMarkdownFiles().filter((f) => !folderPrefix ? true : f.path.startsWith(folderPrefix)).slice(0, options?.maxNotes ?? 50);
     const chunkSize = options?.chunkSize ?? 1500;
     let indexed = 0;
@@ -679,6 +573,112 @@ function formatMemoriesForPrompt(results) {
 // src/settings.ts
 var import_obsidian7 = require("obsidian");
 
+// src/skills/loader.ts
+var import_obsidian4 = require("obsidian");
+function normalizeSkillsFolder(folder) {
+  const cleaned = (folder ?? "").trim().replace(/^\/+|\/+$/g, "");
+  return cleaned ? (0, import_obsidian4.normalizePath)(cleaned) : "Skills";
+}
+function parseFrontmatter(raw) {
+  const match = raw.match(/^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/);
+  if (!match) {
+    return { meta: {}, body: raw.trim() };
+  }
+  const [, fmBlock, body] = match;
+  const meta = {};
+  let currentKey = null;
+  for (const line of (fmBlock ?? "").split(/\r?\n/)) {
+    const listMatch = line.match(/^\s*-\s+(.+)$/);
+    if (listMatch && currentKey) {
+      const existing = meta[currentKey];
+      const arr = Array.isArray(existing) ? existing : [];
+      arr.push(listMatch[1].trim().replace(/^["']|["']$/g, ""));
+      meta[currentKey] = arr;
+      continue;
+    }
+    const kvMatch = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+    if (!kvMatch) continue;
+    const key = kvMatch[1].trim();
+    const rawVal = kvMatch[2].trim();
+    currentKey = key;
+    if (!rawVal) {
+      meta[key] = [];
+    } else if (rawVal === "true" || rawVal === "false") {
+      meta[key] = rawVal === "true";
+    } else if (rawVal.startsWith("[") && rawVal.endsWith("]")) {
+      meta[key] = rawVal.slice(1, -1).split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean);
+    } else {
+      meta[key] = rawVal.replace(/^["']|["']$/g, "");
+    }
+  }
+  return { meta, body: (body ?? "").trim() };
+}
+async function loadVaultSkills(app, skillsFolder) {
+  const folder = (0, import_obsidian4.normalizePath)(skillsFolder.trim() || "Skills");
+  const files = app.vault.getMarkdownFiles().filter((f) => {
+    const p = (0, import_obsidian4.normalizePath)(f.path);
+    if (!(p === folder || p.startsWith(`${folder}/`))) return false;
+    return f.name === "SKILL.md" || !p.includes("/references/");
+  });
+  const skills = [];
+  for (const file of files) {
+    const raw = await app.vault.cachedRead(file);
+    const { meta, body } = parseFrontmatter(raw);
+    if (!body) continue;
+    const fallbackName = file.name.toLowerCase() === "skill.md" ? file.parent?.name || file.basename : file.basename;
+    const name = typeof meta.name === "string" && meta.name ? meta.name : fallbackName;
+    const description = typeof meta.description === "string" ? meta.description : "";
+    const triggers = Array.isArray(meta.triggers) ? meta.triggers.map((t) => t.toLowerCase()) : [];
+    const alwaysOn = meta.alwaysOn === true;
+    skills.push({
+      id: (0, import_obsidian4.normalizePath)(file.path),
+      name,
+      description,
+      path: file.path,
+      triggers,
+      alwaysOn,
+      body
+    });
+  }
+  return skills.sort((a, b) => a.name.localeCompare(b.name));
+}
+function selectActiveSkills(skills, prompt, options = {}) {
+  const enabledSet = options.enabledIds ? new Set(options.enabledIds) : null;
+  const autoMatch = options.autoMatch ?? true;
+  const maxSkills = options.maxSkills ?? 4;
+  const q = prompt.toLowerCase();
+  const selected = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const skill of skills) {
+    const explicitlyEnabled = enabledSet ? enabledSet.has(skill.id) : true;
+    const matchedTrigger = autoMatch && (skill.alwaysOn || skill.triggers.some((t) => t.length > 1 && q.includes(t)));
+    if (explicitlyEnabled || matchedTrigger) {
+      if (!seen.has(skill.id)) {
+        seen.add(skill.id);
+        selected.push(skill);
+      }
+    }
+    if (selected.length >= maxSkills) break;
+  }
+  return selected;
+}
+function formatSkillsForPrompt(skills) {
+  if (!skills.length) return "";
+  const blocks = skills.map(
+    (s) => [
+      `### Skill: ${s.name}`,
+      s.description ? `Description: ${s.description}` : "",
+      s.body
+    ].filter(Boolean).join("\n")
+  );
+  return [
+    "## Active Vault Skills",
+    "Follow these instructions when applicable to the user request:",
+    "",
+    blocks.join("\n\n---\n\n")
+  ].join("\n");
+}
+
 // src/workflows/workflows.ts
 var import_obsidian5 = require("obsidian");
 var DEFAULT_WORKFLOWS = [
@@ -716,6 +716,22 @@ var DEFAULT_WORKFLOWS = [
     ].join("\n")
   }
 ];
+function renderWorkflowPrompt(workflow, input) {
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const replacements = {
+    "{{prompt}}": input.userPrompt.trim(),
+    "{{date}}": today,
+    "{{active_note_path}}": input.activeNotePath ?? "",
+    "{{active_note}}": (input.activeNoteContent ?? "").trim(),
+    "{{selection}}": (input.selectionText ?? "").trim(),
+    "{{attached_notes}}": (input.attachedNotePaths ?? []).join(", ")
+  };
+  let out = workflow.promptTemplate;
+  for (const [token, value] of Object.entries(replacements)) {
+    out = out.split(token).join(value);
+  }
+  return out.split("\n").filter((line) => !/^(Extra instructions|Focus):\s*$/i.test(line.trim())).join("\n").trim();
+}
 function serializeWorkflowMarkdown(workflow) {
   const lines = ["---"];
   lines.push(`name: ${JSON.stringify(workflow.name)}`);
@@ -918,7 +934,8 @@ var DEFAULT_SETTINGS = {
   provider: "lm-studio",
   endpointUrl: PROVIDER_DEFAULT_ENDPOINTS["lm-studio"],
   apiKey: "",
-  model: "local-model",
+  model: "google/gemma-4-e2b",
+  availableModels: [],
   showDefaultModelInSidebar: true,
   skillsFolder: "Skills",
   enabledSkillIds: [],
@@ -937,10 +954,22 @@ var DEFAULT_SETTINGS = {
   memoryMinScore: 0.25,
   memoryIndexPath: "Model/memory-index.json",
   workflowsFolder: "Model/workflows",
-  customWorkflows: DEFAULT_WORKFLOWS
+  customWorkflows: DEFAULT_WORKFLOWS,
+  inlineCompletionModel: "google/gemma-4-e2b"
 };
 function normalizeBaseUrl3(url) {
   return url.trim().replace(/\/+$/, "");
+}
+function extractModelIds(payload) {
+  if (!payload || typeof payload !== "object") return [];
+  const obj = payload;
+  const rawList = [
+    ...Array.isArray(obj.data) ? obj.data.map((m) => m?.id ?? m?.name) : [],
+    ...Array.isArray(obj.models) ? obj.models.map((m) => m?.model ?? m?.name ?? m?.id) : []
+  ];
+  return Array.from(
+    new Set(rawList.filter((id) => typeof id === "string" && id.trim().length > 0))
+  );
 }
 async function fetchAvailableModels(settings) {
   const baseUrl = normalizeBaseUrl3(settings.endpointUrl);
@@ -957,18 +986,32 @@ async function fetchAvailableModels(settings) {
     if (res2.status < 200 || res2.status >= 300) {
       throw new Error(`HTTP ${res2.status}: ${res2.text || "Failed to fetch models"}`);
     }
-    const json2 = res2.json;
-    return (json2.data ?? []).map((m) => m.id).filter((id) => Boolean(id));
+    return extractModelIds(res2.json);
   }
   const modelsUrl = baseUrl.endsWith("/models") ? baseUrl : baseUrl.endsWith("/v1") ? `${baseUrl}/models` : `${baseUrl}/v1/models`;
   const headers = {};
   if (settings.apiKey) headers["Authorization"] = `Bearer ${settings.apiKey}`;
   const res = await (0, import_obsidian7.requestUrl)({ url: modelsUrl, method: "GET", headers, throw: false });
+  if (res.status >= 200 && res.status < 300) {
+    const ids = extractModelIds(res.json);
+    if (ids.length > 0) return ids;
+  }
+  if (settings.provider === "ollama") {
+    const rootUrl = baseUrl.replace(/\/v1$/, "");
+    const tagsRes = await (0, import_obsidian7.requestUrl)({
+      url: `${rootUrl}/api/tags`,
+      method: "GET",
+      headers,
+      throw: false
+    });
+    if (tagsRes.status >= 200 && tagsRes.status < 300) {
+      return extractModelIds(tagsRes.json);
+    }
+  }
   if (res.status < 200 || res.status >= 300) {
     throw new Error(`HTTP ${res.status}: ${res.text || "Failed to fetch models"}`);
   }
-  const json = res.json;
-  return (json.data ?? []).map((m) => m.id).filter((id) => Boolean(id));
+  return [];
 }
 function getVectorMemoryConfig(settings) {
   return {
@@ -983,7 +1026,7 @@ function getVectorMemoryConfig(settings) {
 }
 var AgentHarnessSettingTab = class extends import_obsidian7.PluginSettingTab {
   plugin;
-  discoveredModels = [];
+  activeTab = "basic";
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -992,148 +1035,266 @@ var AgentHarnessSettingTab = class extends import_obsidian7.PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl("h2", { text: "Agent Harness Settings" });
-    let endpointInputEl = null;
-    let modelDropdownEl = null;
-    let modelTextInputEl = null;
-    let testStatusEl = null;
-    let skillsStatusEl = null;
-    let skillsInputEl = null;
-    const refreshSkillsFolderStatus = async () => {
-      if (!skillsStatusEl) return;
-      const folder = normalizeSkillsFolder(this.plugin.settings.skillsFolder);
-      const folderExists = Boolean(this.app.vault.getAbstractFileByPath(folder));
-      const skills = await loadVaultSkills(this.app, folder);
-      if (!folderExists) {
-        skillsStatusEl.setText(
-          `Folder "${folder}" does not exist yet (will be checked when you create skills).`
-        );
-        return;
-      }
-      skillsStatusEl.setText(
-        `Found ${skills.length} skill${skills.length === 1 ? "" : "s"} in "${folder}".`
-      );
-    };
-    const skillsFolderSetting = new import_obsidian7.Setting(containerEl).setName("Skills folder").setDesc("Vault folder containing skill Markdown files (e.g., Skills or Assets/Skills).").addText((text) => {
-      skillsInputEl = text.inputEl;
-      text.setPlaceholder("Skills").setValue(this.plugin.settings.skillsFolder).onChange(async (value) => {
-        const normalized = normalizeSkillsFolder(value);
-        this.plugin.settings.skillsFolder = normalized;
-        await this.plugin.saveSettings();
-        await refreshSkillsFolderStatus();
+    const tabBar = containerEl.createDiv({ cls: "ah-settings-tabs" });
+    const tabs = [
+      { id: "basic", label: "Basic" },
+      { id: "connector", label: "Connector" },
+      { id: "memory", label: "Memory" },
+      { id: "conversation", label: "Conversation" }
+    ];
+    for (const tab of tabs) {
+      const btn = tabBar.createEl("button", {
+        text: tab.label,
+        cls: `ah-settings-tab ${this.activeTab === tab.id ? "is-active" : ""}`,
+        attr: { type: "button" }
       });
-    }).addButton(
-      (btn) => btn.setButtonText("Scan").onClick(async () => {
-        await refreshSkillsFolderStatus();
-      })
-    ).addExtraButton(
-      (btn) => btn.setIcon("rotate-ccw").setTooltip("Reset to default (Skills)").onClick(async () => {
-        this.plugin.settings.skillsFolder = "Skills";
-        if (skillsInputEl) skillsInputEl.value = "Skills";
-        await this.plugin.saveSettings();
-        await refreshSkillsFolderStatus();
-        new import_obsidian7.Notice('Agent Harness: Skills folder reset to "Skills".');
-      })
-    );
-    skillsStatusEl = skillsFolderSetting.descEl.createDiv({
-      cls: "setting-item-description",
-      text: ""
-    });
-    void refreshSkillsFolderStatus();
-    containerEl.createEl("h3", { text: "Workflows" });
-    new import_obsidian7.Setting(containerEl).setName("Workflows folder").setDesc("Vault folder containing Markdown workflow templates.").addText(
-      (text) => text.setPlaceholder("Model/workflows").setValue(this.plugin.settings.workflowsFolder).onChange(async (value) => {
-        this.plugin.settings.workflowsFolder = value.trim() || "Model/workflows";
-        await this.plugin.saveSettings();
-      })
-    );
-    let draftName = "";
-    let draftDesc = "";
-    let draftIncludeActive = true;
-    let draftTemplate = "Summarize the context.\n\n{{prompt}}";
-    new import_obsidian7.Setting(containerEl).setName("New workflow name").addText((text) => text.setPlaceholder("Weekly Review").onChange((v) => draftName = v));
-    new import_obsidian7.Setting(containerEl).setName("Description").addText(
-      (text) => text.setPlaceholder("Optional short summary").onChange((v) => draftDesc = v)
-    );
-    new import_obsidian7.Setting(containerEl).setName("Include active note by default").addToggle(
-      (toggle) => toggle.setValue(draftIncludeActive).onChange((v) => draftIncludeActive = v)
-    );
-    new import_obsidian7.Setting(containerEl).setName("Prompt template").setDesc("Supports {{prompt}}, {{active_note}}, {{active_note_path}}, {{attached_notes}}, {{selection}}, {{date}}.").addTextArea((area) => {
-      area.setValue(draftTemplate).onChange((v) => draftTemplate = v);
-      area.inputEl.rows = 5;
-      area.inputEl.style.width = "100%";
-    });
-    new import_obsidian7.Setting(containerEl).addButton(
-      (btn) => btn.setButtonText("Save as Vault Note").setCta().onClick(async () => {
-        const name = draftName.trim();
-        if (!name) {
-          new import_obsidian7.Notice("Enter a workflow name first.");
-          return;
-        }
-        const wf = {
-          id: `vault-${Date.now()}`,
-          name,
-          description: draftDesc.trim() || void 0,
-          includeActiveNote: draftIncludeActive,
-          promptTemplate: draftTemplate
-        };
-        const file = await createWorkflowMarkdownFile(
-          this.app,
-          this.plugin.settings.workflowsFolder,
-          wf
-        );
-        new import_obsidian7.Notice(`Saved workflow to ${file.path}`);
-      })
-    ).addButton(
-      (btn) => btn.setButtonText("Add to Settings (data.json)").onClick(async () => {
-        const name = draftName.trim();
-        if (!name) {
-          new import_obsidian7.Notice("Enter a workflow name first.");
-          return;
-        }
-        const wf = {
-          id: `custom-${Date.now()}`,
-          name,
-          description: draftDesc.trim() || void 0,
-          includeActiveNote: draftIncludeActive,
-          promptTemplate: draftTemplate
-        };
-        this.plugin.settings.customWorkflows = [
-          wf,
-          ...this.plugin.settings.customWorkflows
-        ];
-        await this.plugin.saveSettings();
+      btn.addEventListener("click", () => {
+        this.activeTab = tab.id;
         this.display();
-        new import_obsidian7.Notice(`Added workflow "${name}"`);
-      })
-    );
-    for (const wf of this.plugin.settings.customWorkflows) {
-      new import_obsidian7.Setting(containerEl).setName(wf.name).setDesc(wf.description || wf.promptTemplate.slice(0, 80)).addButton(
-        (btn) => btn.setButtonText("Delete").setWarning().onClick(async () => {
-          this.plugin.settings.customWorkflows = this.plugin.settings.customWorkflows.filter((item) => item.id !== wf.id);
-          await this.plugin.saveSettings();
-          this.display();
+      });
+    }
+    const panelEl = containerEl.createDiv({ cls: "ah-settings-panel" });
+    if (this.activeTab === "basic") {
+      this.renderBasicTab(panelEl);
+    } else if (this.activeTab === "connector") {
+      this.renderConnectorTab(panelEl);
+    } else if (this.activeTab === "memory") {
+      this.renderMemoryTab(panelEl);
+    } else {
+      this.renderConversationTab(panelEl);
+    }
+  }
+  renderBasicTab(containerEl) {
+    let endpointInputEl = null;
+    let testStatusEl = null;
+    const addModelSelector = (opts) => {
+      let dropdownEl = null;
+      let textInputEl = null;
+      const syncOptions = () => {
+        if (!dropdownEl) return;
+        const current = opts.getValue();
+        const persisted = this.plugin.settings.availableModels ?? [];
+        const options = Array.from(/* @__PURE__ */ new Set([...current ? [current] : [], ...persisted]));
+        dropdownEl.empty();
+        if (options.length === 0) {
+          dropdownEl.createEl("option", {
+            value: "",
+            text: "No models fetched yet (use text box or Test Connection)"
+          });
+          return;
+        }
+        for (const id of options) {
+          const opt = dropdownEl.createEl("option", { value: id, text: id });
+          if (id === current) opt.selected = true;
+        }
+      };
+      const setting = new import_obsidian7.Setting(containerEl).setName(opts.name).setDesc(opts.desc).addDropdown((dropdown) => {
+        dropdownEl = dropdown.selectEl;
+        syncOptions();
+        dropdown.onChange(async (value) => {
+          if (!value) return;
+          await opts.setValue(value);
+          if (textInputEl) textInputEl.value = value;
+          opts.onChangeExtra?.();
+        });
+      }).addText((text) => {
+        textInputEl = text.inputEl;
+        text.setPlaceholder(opts.placeholder).setValue(opts.getValue()).onChange(async (value) => {
+          await opts.setValue(value.trim());
+          syncOptions();
+          opts.onChangeExtra?.();
+        });
+      });
+      setting.controlEl.addClass("ah-model-controls");
+      return {
+        setting,
+        syncOptions,
+        setInputValue: (val) => {
+          if (textInputEl) textInputEl.value = val;
+        }
+      };
+    };
+    const attachModelTestButton = (opts) => {
+      const statusEl = opts.setting.descEl.createDiv({
+        cls: "setting-item-description",
+        text: ""
+      });
+      opts.setting.addButton(
+        (btn) => btn.setButtonText("Test").onClick(async () => {
+          const model = opts.getModel().trim();
+          const baseUrl = normalizeBaseUrl3(this.plugin.settings.endpointUrl);
+          if (!model) {
+            new import_obsidian7.Notice(`Select a ${opts.labelPrefix.toLowerCase()} first.`);
+            return;
+          }
+          if (!baseUrl) {
+            new import_obsidian7.Notice("Endpoint URL is empty.");
+            return;
+          }
+          const url = baseUrl.endsWith("/chat/completions") ? baseUrl : `${baseUrl}/chat/completions`;
+          const headers = { "Content-Type": "application/json" };
+          if (this.plugin.settings.apiKey) {
+            headers.Authorization = `Bearer ${this.plugin.settings.apiKey}`;
+          }
+          btn.setDisabled(true);
+          btn.setButtonText("Testing\u2026");
+          statusEl.setText(`Sending test prompt to ${model}\u2026`);
+          try {
+            const start = Date.now();
+            const res = await (0, import_obsidian7.requestUrl)({
+              url,
+              method: "POST",
+              headers,
+              throw: false,
+              body: JSON.stringify({
+                model,
+                temperature: 0.2,
+                max_tokens: opts.maxTokens ?? 24,
+                messages: [{ role: "user", content: opts.prompt }]
+              })
+            });
+            if (res.status < 200 || res.status >= 300) {
+              const msg = `HTTP ${res.status}: ${res.text.slice(0, 120)}`;
+              statusEl.setText(`Failed \u2014 ${msg}`);
+              new import_obsidian7.Notice(`${opts.labelPrefix} test failed: ${msg}`);
+              return;
+            }
+            const elapsed = Date.now() - start;
+            const reply = String(res.json?.choices?.[0]?.message?.content ?? "").trim();
+            const usedModel = String(res.json?.model || model);
+            const summary = `OK (${elapsed}ms) \xB7 ${usedModel}: "${reply || "(empty)"}"`;
+            statusEl.setText(summary);
+            new import_obsidian7.Notice(`${opts.labelPrefix} OK (${usedModel})`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            statusEl.setText(`Failed \u2014 ${msg}`);
+            new import_obsidian7.Notice(`${opts.labelPrefix} test failed: ${msg}`);
+          } finally {
+            btn.setDisabled(false);
+            btn.setButtonText("Test");
+          }
         })
       );
-    }
-    const syncModelOptions = () => {
-      if (!modelDropdownEl) return;
-      const current = this.plugin.settings.model;
-      const options = Array.from(
-        /* @__PURE__ */ new Set([...current ? [current] : [], ...this.discoveredModels])
-      );
-      modelDropdownEl.empty();
-      if (options.length === 0) {
-        modelDropdownEl.createEl("option", {
-          value: "",
-          text: "No models fetched yet (use text box or Test Connection)"
-        });
-        return;
-      }
-      for (const id of options) {
-        const opt = modelDropdownEl.createEl("option", { value: id, text: id });
-        if (id === current) opt.selected = true;
-      }
     };
+    containerEl.createEl("h3", { text: "Connection & API Key" });
+    const defaultModelCtrl = addModelSelector({
+      name: "Default model",
+      desc: "Select a fetched model or enter a model ID manually.",
+      placeholder: "google/gemma-4-e2b",
+      getValue: () => this.plugin.settings.model,
+      setValue: async (value) => {
+        this.plugin.settings.model = value;
+        await this.plugin.saveSettings();
+      },
+      onChangeExtra: () => this.plugin.refreshSidebarHeaderMeta?.()
+    });
+    attachModelTestButton({
+      setting: defaultModelCtrl.setting,
+      getModel: () => this.plugin.settings.model,
+      labelPrefix: "Default model",
+      prompt: "Reply with OK.",
+      maxTokens: 16
+    });
+    const inlineModelCtrl = addModelSelector({
+      name: "Inline completion model",
+      desc: "Explicit model sent for double-space inline sentence autocompletion.",
+      placeholder: "google/gemma-4-e2b",
+      getValue: () => this.plugin.settings.inlineCompletionModel ?? "",
+      setValue: async (value) => {
+        this.plugin.settings.inlineCompletionModel = value;
+        await this.plugin.saveSettings();
+      }
+    });
+    attachModelTestButton({
+      setting: inlineModelCtrl.setting,
+      getModel: () => this.plugin.settings.inlineCompletionModel || this.plugin.settings.model || "",
+      labelPrefix: "Inline completion",
+      prompt: "Complete in 3 words: The sky is",
+      maxTokens: 24
+    });
+    const syncAllModelOptions = () => {
+      defaultModelCtrl.syncOptions();
+      inlineModelCtrl.syncOptions();
+    };
+    new import_obsidian7.Setting(containerEl).setName("Provider").setDesc("Backend API format used by the harness.").addDropdown(
+      (dropdown) => dropdown.addOption("lm-studio", "LM Studio").addOption("openai-compatible", "OpenAI-compatible").addOption("ollama", "Ollama").addOption("anthropic", "Anthropic").setValue(this.plugin.settings.provider).onChange(async (value) => {
+        const nextProvider = value;
+        const prevDefault = PROVIDER_DEFAULT_ENDPOINTS[this.plugin.settings.provider];
+        this.plugin.settings.provider = nextProvider;
+        const currentUrl = this.plugin.settings.endpointUrl.trim();
+        if (!currentUrl || currentUrl === prevDefault) {
+          this.plugin.settings.endpointUrl = PROVIDER_DEFAULT_ENDPOINTS[nextProvider];
+          if (endpointInputEl) {
+            endpointInputEl.value = this.plugin.settings.endpointUrl;
+          }
+        }
+        this.plugin.settings.availableModels = [];
+        syncAllModelOptions();
+        await this.plugin.saveSettings();
+        this.plugin.refreshSidebarHeaderMeta?.();
+      })
+    );
+    new import_obsidian7.Setting(containerEl).setName("Endpoint URL").setDesc("Base URL (e.g., http://localhost:1234/v1 for LM Studio Connect).").addText((text) => {
+      endpointInputEl = text.inputEl;
+      text.setPlaceholder(PROVIDER_DEFAULT_ENDPOINTS[this.plugin.settings.provider]).setValue(this.plugin.settings.endpointUrl).onChange(async (value) => {
+        this.plugin.settings.endpointUrl = value.trim();
+        await this.plugin.saveSettings();
+      });
+    });
+    new import_obsidian7.Setting(containerEl).setName("API key").setDesc("Optional for LM Studio / Ollama; required for cloud APIs.").addText((text) => {
+      text.inputEl.type = "password";
+      text.setPlaceholder("sk-... or optional bearer token").setValue(this.plugin.settings.apiKey).onChange(async (value) => {
+        this.plugin.settings.apiKey = value.trim();
+        await this.plugin.saveSettings();
+      });
+    });
+    new import_obsidian7.Setting(containerEl).setName("Show default model in sidebar").setDesc("Display the active default model name in the sidebar header.").addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.showDefaultModelInSidebar).onChange(async (value) => {
+        this.plugin.settings.showDefaultModelInSidebar = value;
+        await this.plugin.saveSettings();
+        this.plugin.refreshSidebarHeaderMeta?.();
+      })
+    );
+    const testSetting = new import_obsidian7.Setting(containerEl).setName("Connection test").setDesc("Verify reachability and refresh available models from the endpoint.").addButton(
+      (btn) => btn.setButtonText("Test connection").setCta().onClick(async () => {
+        btn.setDisabled(true);
+        btn.setButtonText("Testing\u2026");
+        if (testStatusEl) testStatusEl.setText("Contacting endpoint\u2026");
+        try {
+          const models = await fetchAvailableModels(this.plugin.settings);
+          this.plugin.settings.availableModels = models;
+          if (models.length > 0 && !this.plugin.settings.model.trim()) {
+            this.plugin.settings.model = models[0];
+            defaultModelCtrl.setInputValue(models[0]);
+          }
+          await this.plugin.saveSettings();
+          syncAllModelOptions();
+          this.plugin.refreshSidebarHeaderMeta?.();
+          const summary = models.length > 0 ? `Connected (${models.length} model${models.length === 1 ? "" : "s"} found)` : "Connected (endpoint responded, no model list returned)";
+          if (testStatusEl) testStatusEl.setText(summary);
+          new import_obsidian7.Notice(`Agent Harness: ${summary}`);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (testStatusEl) testStatusEl.setText(`Failed: ${msg}`);
+          new import_obsidian7.Notice(`Agent Harness connection failed: ${msg}`);
+        } finally {
+          btn.setDisabled(false);
+          btn.setButtonText("Test connection");
+        }
+      })
+    );
+    testStatusEl = testSetting.descEl.createDiv({
+      cls: "setting-item-description",
+      text: this.plugin.settings.availableModels?.length ? `${this.plugin.settings.availableModels.length} cached model(s) available.` : ""
+    });
+    new import_obsidian7.Setting(containerEl).setName("Max turns").setDesc("Maximum tool-calling iterations per run.").addSlider(
+      (slider) => slider.setLimits(1, 25, 1).setValue(this.plugin.settings.maxTurns).setDynamicTooltip().onChange(async (value) => {
+        this.plugin.settings.maxTurns = value;
+        await this.plugin.saveSettings();
+      })
+    );
+  }
+  renderConnectorTab(containerEl) {
     containerEl.createEl("h3", { text: "MCP Servers" });
     new import_obsidian7.Setting(containerEl).setName("Add MCP server").setDesc("Connect to a Streamable HTTP / JSON-RPC MCP endpoint (e.g., http://localhost:3001/mcp).").addButton(
       (btn) => btn.setButtonText("Add server").setCta().onClick(async () => {
@@ -1237,98 +1398,136 @@ var AgentHarnessSettingTab = class extends import_obsidian7.PluginSettingTab {
         await this.plugin.saveSettings();
       });
     }
-    new import_obsidian7.Setting(containerEl).setName("Provider").setDesc("Backend API format used by the harness.").addDropdown(
-      (dropdown) => dropdown.addOption("lm-studio", "LM Studio").addOption("openai-compatible", "OpenAI-compatible").addOption("ollama", "Ollama").addOption("anthropic", "Anthropic").setValue(this.plugin.settings.provider).onChange(async (value) => {
-        const nextProvider = value;
-        const prevDefault = PROVIDER_DEFAULT_ENDPOINTS[this.plugin.settings.provider];
-        this.plugin.settings.provider = nextProvider;
-        const currentUrl = this.plugin.settings.endpointUrl.trim();
-        if (!currentUrl || currentUrl === prevDefault) {
-          this.plugin.settings.endpointUrl = PROVIDER_DEFAULT_ENDPOINTS[nextProvider];
-          if (endpointInputEl) {
-            endpointInputEl.value = this.plugin.settings.endpointUrl;
-          }
+    containerEl.createEl("h3", { text: "Workflows" });
+    new import_obsidian7.Setting(containerEl).setName("Workflows folder").setDesc("Vault folder containing Markdown workflow templates.").addText(
+      (text) => text.setPlaceholder("Model/workflows").setValue(this.plugin.settings.workflowsFolder).onChange(async (value) => {
+        this.plugin.settings.workflowsFolder = value.trim() || "Model/workflows";
+        await this.plugin.saveSettings();
+      })
+    );
+    let draftName = "";
+    let draftDesc = "";
+    let draftIncludeActive = true;
+    let draftTemplate = "Summarize the context.\n\n{{prompt}}";
+    new import_obsidian7.Setting(containerEl).setName("New workflow name").addText((text) => text.setPlaceholder("Weekly Review").onChange((v) => draftName = v));
+    new import_obsidian7.Setting(containerEl).setName("Description").addText(
+      (text) => text.setPlaceholder("Optional short summary").onChange((v) => draftDesc = v)
+    );
+    new import_obsidian7.Setting(containerEl).setName("Include active note by default").addToggle(
+      (toggle) => toggle.setValue(draftIncludeActive).onChange((v) => draftIncludeActive = v)
+    );
+    new import_obsidian7.Setting(containerEl).setName("Prompt template").setDesc(
+      "Supports {{prompt}}, {{active_note}}, {{active_note_path}}, {{attached_notes}}, {{selection}}, {{date}}."
+    ).addTextArea((area) => {
+      area.setValue(draftTemplate).onChange((v) => draftTemplate = v);
+      area.inputEl.rows = 5;
+      area.inputEl.style.width = "100%";
+    });
+    new import_obsidian7.Setting(containerEl).addButton(
+      (btn) => btn.setButtonText("Save as Vault Note").setCta().onClick(async () => {
+        const name = draftName.trim();
+        if (!name) {
+          new import_obsidian7.Notice("Enter a workflow name first.");
+          return;
         }
-        this.discoveredModels = [];
-        syncModelOptions();
-        await this.plugin.saveSettings();
+        const wf = {
+          id: `vault-${Date.now()}`,
+          name,
+          description: draftDesc.trim() || void 0,
+          includeActiveNote: draftIncludeActive,
+          promptTemplate: draftTemplate
+        };
+        const file = await createWorkflowMarkdownFile(
+          this.app,
+          this.plugin.settings.workflowsFolder,
+          wf
+        );
+        new import_obsidian7.Notice(`Saved workflow to ${file.path}`);
       })
-    );
-    new import_obsidian7.Setting(containerEl).setName("Endpoint URL").setDesc("Base URL (e.g., http://localhost:1234/v1 for LM Studio Connect).").addText((text) => {
-      endpointInputEl = text.inputEl;
-      text.setPlaceholder(PROVIDER_DEFAULT_ENDPOINTS[this.plugin.settings.provider]).setValue(this.plugin.settings.endpointUrl).onChange(async (value) => {
-        this.plugin.settings.endpointUrl = value.trim();
-        await this.plugin.saveSettings();
-      });
-    });
-    new import_obsidian7.Setting(containerEl).setName("API key").setDesc("Optional for LM Studio / Ollama; required for cloud APIs.").addText((text) => {
-      text.inputEl.type = "password";
-      text.setPlaceholder("sk-... or optional bearer token").setValue(this.plugin.settings.apiKey).onChange(async (value) => {
-        this.plugin.settings.apiKey = value.trim();
-        await this.plugin.saveSettings();
-      });
-    });
-    new import_obsidian7.Setting(containerEl).setName("Show default model in sidebar").setDesc("Display the active default model name in the sidebar header.").addToggle(
-      (toggle) => toggle.setValue(this.plugin.settings.showDefaultModelInSidebar).onChange(async (value) => {
-        this.plugin.settings.showDefaultModelInSidebar = value;
-        await this.plugin.saveSettings();
-      })
-    );
-    const modelSetting = new import_obsidian7.Setting(containerEl).setName("Default model").setDesc("Select a fetched model or enter a model ID manually.").addDropdown((dropdown) => {
-      modelDropdownEl = dropdown.selectEl;
-      syncModelOptions();
-      dropdown.onChange(async (value) => {
-        if (!value) return;
-        this.plugin.settings.model = value;
-        if (modelTextInputEl) modelTextInputEl.value = value;
-        await this.plugin.saveSettings();
-      });
-    }).addText((text) => {
-      modelTextInputEl = text.inputEl;
-      text.setPlaceholder("local-model").setValue(this.plugin.settings.model).onChange(async (value) => {
-        this.plugin.settings.model = value.trim();
-        syncModelOptions();
-        await this.plugin.saveSettings();
-      });
-    });
-    modelSetting.controlEl.addClass("ah-model-controls");
-    const testSetting = new import_obsidian7.Setting(containerEl).setName("Connection test").setDesc("Verify reachability and refresh available models from the endpoint.").addButton(
-      (btn) => btn.setButtonText("Test connection").setCta().onClick(async () => {
-        btn.setDisabled(true);
-        btn.setButtonText("Testing\u2026");
-        if (testStatusEl) testStatusEl.setText("Contacting endpoint\u2026");
-        try {
-          const models = await fetchAvailableModels(this.plugin.settings);
-          this.discoveredModels = models;
-          if (models.length > 0 && !this.plugin.settings.model.trim()) {
-            this.plugin.settings.model = models[0];
-            if (modelTextInputEl) modelTextInputEl.value = models[0];
-            await this.plugin.saveSettings();
-          }
-          syncModelOptions();
-          const summary = models.length > 0 ? `Connected (${models.length} model${models.length === 1 ? "" : "s"} found)` : "Connected (endpoint responded, no model list returned)";
-          if (testStatusEl) testStatusEl.setText(summary);
-          new import_obsidian7.Notice(`Agent Harness: ${summary}`);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          if (testStatusEl) testStatusEl.setText(`Failed: ${msg}`);
-          new import_obsidian7.Notice(`Agent Harness connection failed: ${msg}`);
-        } finally {
-          btn.setDisabled(false);
-          btn.setButtonText("Test connection");
+    ).addButton(
+      (btn) => btn.setButtonText("Add to Settings (data.json)").onClick(async () => {
+        const name = draftName.trim();
+        if (!name) {
+          new import_obsidian7.Notice("Enter a workflow name first.");
+          return;
         }
+        const wf = {
+          id: `custom-${Date.now()}`,
+          name,
+          description: draftDesc.trim() || void 0,
+          includeActiveNote: draftIncludeActive,
+          promptTemplate: draftTemplate
+        };
+        this.plugin.settings.customWorkflows = [
+          wf,
+          ...this.plugin.settings.customWorkflows
+        ];
+        await this.plugin.saveSettings();
+        this.display();
+        new import_obsidian7.Notice(`Added workflow "${name}"`);
       })
     );
-    testStatusEl = testSetting.descEl.createDiv({
+    for (const wf of this.plugin.settings.customWorkflows) {
+      new import_obsidian7.Setting(containerEl).setName(wf.name).setDesc(wf.description || wf.promptTemplate.slice(0, 80)).addButton(
+        (btn) => btn.setButtonText("Delete").setWarning().onClick(async () => {
+          this.plugin.settings.customWorkflows = this.plugin.settings.customWorkflows.filter((item) => item.id !== wf.id);
+          await this.plugin.saveSettings();
+          this.display();
+        })
+      );
+    }
+    containerEl.createEl("h3", { text: "Skills" });
+    let skillsStatusEl = null;
+    let skillsInputEl = null;
+    const refreshSkillsFolderStatus = async () => {
+      if (!skillsStatusEl) return;
+      const folder = normalizeSkillsFolder(this.plugin.settings.skillsFolder);
+      const folderExists = Boolean(this.app.vault.getAbstractFileByPath(folder));
+      const skills = await loadVaultSkills(this.app, folder);
+      if (!folderExists) {
+        skillsStatusEl.setText(
+          `Folder "${folder}" does not exist yet (will be checked when you create skills).`
+        );
+        return;
+      }
+      skillsStatusEl.setText(
+        `Found ${skills.length} skill${skills.length === 1 ? "" : "s"} in "${folder}".`
+      );
+    };
+    const skillsFolderSetting = new import_obsidian7.Setting(containerEl).setName("Skills folder").setDesc("Vault folder containing skill Markdown files (e.g., Skills or Assets/Skills).").addText((text) => {
+      skillsInputEl = text.inputEl;
+      text.setPlaceholder("Skills").setValue(this.plugin.settings.skillsFolder).onChange(async (value) => {
+        const normalized = normalizeSkillsFolder(value);
+        this.plugin.settings.skillsFolder = normalized;
+        await this.plugin.saveSettings();
+        await refreshSkillsFolderStatus();
+      });
+    }).addButton(
+      (btn) => btn.setButtonText("Scan").onClick(async () => {
+        await refreshSkillsFolderStatus();
+      })
+    ).addExtraButton(
+      (btn) => btn.setIcon("rotate-ccw").setTooltip("Reset to default (Skills)").onClick(async () => {
+        this.plugin.settings.skillsFolder = "Skills";
+        if (skillsInputEl) skillsInputEl.value = "Skills";
+        await this.plugin.saveSettings();
+        await refreshSkillsFolderStatus();
+        new import_obsidian7.Notice('Agent Harness: Skills folder reset to "Skills".');
+      })
+    );
+    skillsStatusEl = skillsFolderSetting.descEl.createDiv({
       cls: "setting-item-description",
       text: ""
     });
-    new import_obsidian7.Setting(containerEl).setName("Max turns").setDesc("Maximum tool-calling iterations per run.").addSlider(
-      (slider) => slider.setLimits(1, 25, 1).setValue(this.plugin.settings.maxTurns).setDynamicTooltip().onChange(async (value) => {
-        this.plugin.settings.maxTurns = value;
+    void refreshSkillsFolderStatus();
+    new import_obsidian7.Setting(containerEl).setName("Auto-match skills").setDesc("Automatically activate relevant vault skills based on your prompt.").addToggle(
+      (toggle) => toggle.setValue(this.plugin.settings.autoMatchSkills).onChange(async (value) => {
+        this.plugin.settings.autoMatchSkills = value;
         await this.plugin.saveSettings();
       })
     );
+  }
+  renderMemoryTab(containerEl) {
     containerEl.createEl("h3", { text: "Vector Memory" });
     new import_obsidian7.Setting(containerEl).setName("Enable vector memory").setDesc("Embed completed turns and retrieve semantically similar memories.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.memoryEnabled).onChange(async (value) => {
@@ -1356,7 +1555,7 @@ var AgentHarnessSettingTab = class extends import_obsidian7.PluginSettingTab {
       });
     });
     new import_obsidian7.Setting(containerEl).setName("Vector index path").setDesc("Vault JSON file storing memory vectors.").addText(
-      (text) => text.setPlaceholder("Agent Harness/memory-index.json").setValue(this.plugin.settings.memoryIndexPath).onChange(async (value) => {
+      (text) => text.setPlaceholder("Model/memory-index.json").setValue(this.plugin.settings.memoryIndexPath).onChange(async (value) => {
         this.plugin.settings.memoryIndexPath = normalizeMemoryIndexPath(value);
         await this.plugin.saveSettings();
       })
@@ -1442,6 +1641,8 @@ var AgentHarnessSettingTab = class extends import_obsidian7.PluginSettingTab {
         }
       })
     );
+  }
+  renderConversationTab(containerEl) {
     containerEl.createEl("h3", { text: "Conversations" });
     new import_obsidian7.Setting(containerEl).setName("Save conversations as Markdown").setDesc("Automatically save and append each chat session as a Markdown note in your vault.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.saveConversationsAsMarkdown).onChange(async (value) => {
@@ -1458,20 +1659,19 @@ var AgentHarnessSettingTab = class extends import_obsidian7.PluginSettingTab {
       });
     }).addExtraButton(
       (btn) => btn.setIcon("rotate-ccw").setTooltip("Reset to default (Model/conversations)").onClick(async () => {
-        const def = "Model/conversations";
-        this.plugin.settings.conversationsFolder = def;
-        if (convInputEl) convInputEl.value = def;
+        this.plugin.settings.conversationsFolder = "Model/conversations";
+        if (convInputEl) convInputEl.value = "Model/conversations";
         await this.plugin.saveSettings();
-        new import_obsidian7.Notice(`Agent Harness: Conversations folder reset to "${def}".`);
+        new import_obsidian7.Notice('Conversations folder reset to "Model/conversations".');
       })
     );
-    new import_obsidian7.Setting(containerEl).setName("Include reasoning blocks").setDesc("Save `<think>` / reasoning output inside a collapsible `<details>` block.").addToggle(
+    new import_obsidian7.Setting(containerEl).setName("Save reasoning in Markdown").setDesc("Include collapsible reasoning blocks when saving assistant turns.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.saveReasoningInMarkdown).onChange(async (value) => {
         this.plugin.settings.saveReasoningInMarkdown = value;
         await this.plugin.saveSettings();
       })
     );
-    new import_obsidian7.Setting(containerEl).setName("Require approval for writes").setDesc("Pause and ask before executing tools that modify vault notes.").addToggle(
+    new import_obsidian7.Setting(containerEl).setName("Require approval for writes").setDesc("Prompt before file-modifying tool actions are executed.").addToggle(
       (toggle) => toggle.setValue(this.plugin.settings.requireApprovalForWrites).onChange(async (value) => {
         this.plugin.settings.requireApprovalForWrites = value;
         await this.plugin.saveSettings();
@@ -1485,7 +1685,9 @@ var BASE_SYSTEM_PROMPT = "You are an Obsidian Agent Harness assistant. Answer cl
 function isAbortError(err, signal) {
   if (signal.aborted) return true;
   if (err instanceof DOMException && err.name === "AbortError") return true;
-  return Boolean(err && typeof err === "object" && err.name === "AbortError");
+  return Boolean(
+    err && typeof err === "object" && err.name === "AbortError"
+  );
 }
 function formatAttachedNotesForPrompt(notes, maxCharsPerNote = 6e3) {
   if (!notes.length) return "";
@@ -1532,7 +1734,9 @@ var AgentHarnessRunner = class {
     this.abortController = controller;
     callbacks.onStatusChange?.("Running", true);
     callbacks.onUserMessage?.(trimmed);
-    this.history.push({ role: "user", content: trimmed });
+    const userMsg = { role: "user", content: trimmed };
+    this.history.push(userMsg);
+    let turnSucceeded = false;
     let stoppedNotified = false;
     const notifyStopped = () => {
       if (!stoppedNotified) {
@@ -1562,6 +1766,10 @@ var AgentHarnessRunner = class {
         try {
           const memConfig = getVectorMemoryConfig(settings);
           const matches = await this.vectorMemory.search(this.app, memConfig, trimmed);
+          if (controller.signal.aborted) {
+            notifyStopped();
+            return;
+          }
           if (matches.length > 0) {
             memoryBlock = formatMemoriesForPrompt(matches);
             const summary = matches.map((m) => `${m.entry.title} (${m.score.toFixed(2)})`).join(", ");
@@ -1611,8 +1819,9 @@ var AgentHarnessRunner = class {
         );
         if (controller.signal.aborted) {
           const partial = (result.text ?? streamedText).trim();
-          if (partial || streamedReasoning.trim()) {
-            callbacks.onAssistantMessage?.(partial, result.reasoning ?? streamedReasoning);
+          const partialReasoning = (result.reasoning ?? streamedReasoning).trim() || void 0;
+          if (partial || partialReasoning) {
+            callbacks.onAssistantMessage?.(partial, partialReasoning);
           }
           notifyStopped();
           return;
@@ -1620,6 +1829,7 @@ var AgentHarnessRunner = class {
         const finalText = (result.text ?? streamedText).trim();
         const finalReasoning = (result.reasoning ?? streamedReasoning).trim() || void 0;
         if (!finalText) {
+          callbacks.onAssistantMessage?.("", finalReasoning);
           callbacks.onNotice?.(
             `Model (${result.model || settings.model}) returned an empty response.`
           );
@@ -1627,6 +1837,7 @@ var AgentHarnessRunner = class {
         }
         this.history.push({ role: "assistant", content: finalText });
         callbacks.onAssistantMessage?.(finalText, finalReasoning);
+        turnSucceeded = true;
         break;
       }
     } catch (err) {
@@ -1638,6 +1849,12 @@ var AgentHarnessRunner = class {
       console.error("[AgentHarnessRunner]", err);
       callbacks.onNotice?.(`Error: ${message}`);
     } finally {
+      if (!turnSucceeded) {
+        const idx = this.history.lastIndexOf(userMsg);
+        if (idx !== -1) {
+          this.history.splice(idx, 1);
+        }
+      }
       if (this.abortController === controller) {
         this.abortController = null;
       }
@@ -1723,15 +1940,20 @@ var AgentHarnessView = class extends import_obsidian11.ItemView {
   feedEl = null;
   inputEl = null;
   actionBtnEl = null;
+  actionBtnIconEl = null;
+  actionBtnLabelEl = null;
+  modelSelectEl = null;
+  modelOverride = null;
   isRunning = false;
   activeStream = null;
   renderComponent = new import_obsidian11.Component();
+  contextChipsEl = null;
+  activeNoteBtnEl = null;
+  useActiveNote = false;
+  lastActiveMarkdownFile = null;
   selectedSkills = [];
   attachedFiles = [];
-  chipsEl = null;
-  skillChipsEl = null;
   activeWorkflow = null;
-  workflowChipEl = null;
   constructor(leaf, plugin) {
     super(leaf);
     this.plugin = plugin;
@@ -1749,14 +1971,95 @@ var AgentHarnessView = class extends import_obsidian11.ItemView {
   async onOpen() {
     this.renderComponent = new import_obsidian11.Component();
     this.renderComponent.load();
+    const initialFile = this.app.workspace.getActiveViewOfType(import_obsidian11.MarkdownView)?.file ?? null;
+    if (initialFile) {
+      this.lastActiveMarkdownFile = initialFile;
+    }
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", () => {
+        const mdView = this.app.workspace.getActiveViewOfType(import_obsidian11.MarkdownView);
+        if (mdView?.file) {
+          this.lastActiveMarkdownFile = mdView.file;
+        }
+        this.syncActiveNoteToggle();
+        if (this.useActiveNote) {
+          this.renderContextStrip();
+        }
+      })
+    );
+    this.registerEvent(
+      this.app.workspace.on("file-open", (file) => {
+        if (file instanceof import_obsidian11.TFile && file.extension === "md") {
+          this.lastActiveMarkdownFile = file;
+        }
+        this.syncActiveNoteToggle();
+        if (this.useActiveNote) {
+          this.renderContextStrip();
+        }
+      })
+    );
     this.render();
   }
   async onClose() {
     this.runner.stop();
     this.renderComponent.unload();
+    this.statusEl = null;
+    this.modelEl = null;
     this.readyNoticeEl = null;
+    this.feedEl = null;
+    this.inputEl = null;
+    this.actionBtnEl = null;
+    this.actionBtnIconEl = null;
+    this.actionBtnLabelEl = null;
+    this.contextChipsEl = null;
+    this.activeNoteBtnEl = null;
+    this.useActiveNote = false;
+    this.lastActiveMarkdownFile = null;
     this.activeStream = null;
-    this.chipsEl = null;
+    this.modelSelectEl = null;
+  }
+  getEffectiveModel() {
+    return (this.modelOverride ?? this.plugin.settings.model).trim();
+  }
+  getConfiguredModels() {
+    const raw = this.plugin.settings;
+    const keys = ["availableModels", "models", "customModels", "modelPresets"];
+    const found = [];
+    for (const key of keys) {
+      const val = raw[key];
+      if (Array.isArray(val)) {
+        for (const item of val) {
+          if (typeof item === "string" && item.trim()) {
+            found.push(item.trim());
+          }
+        }
+      } else if (typeof val === "string" && val.trim()) {
+        for (const part of val.split(",")) {
+          if (part.trim()) found.push(part.trim());
+        }
+      }
+    }
+    return found;
+  }
+  populateModelSelect() {
+    const select = this.modelSelectEl;
+    if (!select) return;
+    const defaultModel = this.plugin.settings.model.trim();
+    const configuredModels = this.getConfiguredModels();
+    const candidates = Array.from(
+      new Set(
+        [defaultModel, ...configuredModels, this.modelOverride ?? ""].map((m) => m.trim()).filter(Boolean)
+      )
+    );
+    select.empty();
+    select.createEl("option", {
+      value: "",
+      text: defaultModel ? `Default (${defaultModel})` : "Default model"
+    });
+    for (const model of candidates) {
+      select.createEl("option", { value: model, text: model });
+    }
+    select.value = this.modelOverride ?? "";
   }
   render() {
     const root = this.contentEl;
@@ -1775,71 +2078,70 @@ var AgentHarnessView = class extends import_obsidian11.ItemView {
     this.refreshHeaderMeta();
     const composer = root.createDiv("ah-composer");
     const contextBar = composer.createDiv({ cls: "ah-context-bar" });
-    const activeBtn = contextBar.createEl("button", {
-      cls: "ah-attach-btn",
-      attr: { type: "button", "aria-label": "Attach active note" }
+    const selectWrap = contextBar.createDiv({ cls: "ah-context-select-wrap" });
+    const selectIcon = selectWrap.createSpan({ cls: "ah-context-select-icon" });
+    (0, import_obsidian11.setIcon)(selectIcon, "list-plus");
+    const contextSelect = selectWrap.createEl("select", {
+      cls: "dropdown ah-context-select",
+      attr: { "aria-label": "Add context" }
     });
-    activeBtn.setText("+ Active note");
-    activeBtn.addEventListener("click", () => {
-      const active = this.app.workspace.getActiveFile();
-      if (!active || active.extension !== "md") {
-        new import_obsidian11.Notice("No active Markdown note to attach.");
+    contextSelect.createEl("option", { value: "", text: "Context\u2026" });
+    contextSelect.createEl("option", { value: "attach-note", text: "Attach note" });
+    contextSelect.createEl("option", { value: "skill", text: "Skill" });
+    contextSelect.createEl("option", { value: "workflow", text: "Workflow" });
+    this.activeNoteBtnEl = contextBar.createEl("button", {
+      cls: "ah-active-note-btn",
+      attr: {
+        type: "button",
+        "aria-label": "Include active note",
+        "aria-pressed": "false",
+        title: "Include active note (@)"
+      }
+    });
+    (0, import_obsidian11.setIcon)(this.activeNoteBtnEl, "at-sign");
+    this.syncActiveNoteToggle();
+    this.activeNoteBtnEl.addEventListener("click", () => {
+      this.useActiveNote = !this.useActiveNote;
+      this.syncActiveNoteToggle();
+      this.renderContextStrip();
+    });
+    this.contextChipsEl = contextBar.createDiv({ cls: "ah-context-selected" });
+    this.renderContextStrip();
+    contextSelect.addEventListener("change", async () => {
+      const action = contextSelect.value;
+      contextSelect.value = "";
+      if (!action) return;
+      if (action === "attach-note") {
+        new NoteSuggestModal(this.app, (file) => {
+          this.addAttachedFile(file);
+        }).open();
         return;
       }
-      this.addAttachedFile(active);
-    });
-    const attachBtn = contextBar.createEl("button", {
-      cls: "ah-attach-btn",
-      attr: { type: "button", "aria-label": "Attach note" }
-    });
-    (0, import_obsidian11.setIcon)(attachBtn, "paperclip");
-    attachBtn.createSpan({ text: " Attach note" });
-    attachBtn.addEventListener("click", () => {
-      new NoteSuggestModal(this.app, (file) => this.addAttachedFile(file)).open();
-    });
-    const skillBtn = contextBar.createEl("button", {
-      cls: "ah-attach-btn",
-      attr: { type: "button", "aria-label": "Select skill" }
-    });
-    (0, import_obsidian11.setIcon)(skillBtn, "sparkles");
-    skillBtn.createSpan({ text: " Skills" });
-    skillBtn.addEventListener("click", async () => {
-      const allSkills = await loadVaultSkills(
-        this.app,
-        this.plugin.settings.skillsFolder
-      );
-      if (allSkills.length === 0) {
-        new import_obsidian11.Notice(`No skills found in ${this.plugin.settings.skillsFolder || "skills folder"}.`);
+      if (action === "skill") {
+        const skills = await loadVaultSkills(this.app, this.plugin.settings.skillsFolder);
+        if (!skills.length) {
+          new import_obsidian11.Notice("No skills found.");
+          return;
+        }
+        new SkillSuggestModal(this.app, skills, (skill) => {
+          this.addSelectedSkill(skill);
+        }).open();
         return;
       }
-      new SkillSuggestModal(this.app, allSkills, (skill) => {
-        this.addSelectedSkill(skill);
-      }).open();
+      if (action === "workflow") {
+        const vaultWorkflows = await loadVaultWorkflows(
+          this.app,
+          this.plugin.settings.workflowsFolder,
+          DEFAULT_WORKFLOWS
+        );
+        const customWorkflows = this.plugin.settings.customWorkflows ?? [];
+        const combined = [...customWorkflows, ...vaultWorkflows];
+        new WorkflowSuggestModal(this.app, combined, (wf) => {
+          this.activeWorkflow = wf;
+          this.renderContextStrip();
+        }).open();
+      }
     });
-    const workflowBtn = contextBar.createEl("button", {
-      cls: "ah-attach-btn",
-      attr: { type: "button", "aria-label": "Select workflow" }
-    });
-    (0, import_obsidian11.setIcon)(workflowBtn, "workflow");
-    workflowBtn.createSpan({ text: " Workflows" });
-    workflowBtn.addEventListener("click", async () => {
-      const vaultWorkflows = await loadVaultWorkflows(
-        this.app,
-        this.plugin.settings.workflowsFolder,
-        DEFAULT_WORKFLOWS
-      );
-      const combined = [...this.plugin.settings.customWorkflows, ...vaultWorkflows];
-      new WorkflowSuggestModal(this.app, combined, (wf) => {
-        this.activeWorkflow = wf;
-        this.renderWorkflowChip();
-      }).open();
-    });
-    this.workflowChipEl = composer.createDiv({ cls: "ah-chips" });
-    this.renderWorkflowChip();
-    this.skillChipsEl = composer.createDiv({ cls: "ah-chips" });
-    this.renderSkillChips();
-    this.chipsEl = composer.createDiv({ cls: "ah-chips" });
-    this.renderAttachedChips();
     this.inputEl = composer.createEl("textarea", {
       cls: "ah-input",
       attr: {
@@ -1857,10 +2159,24 @@ var AgentHarnessView = class extends import_obsidian11.ItemView {
         }
       }
     });
-    this.actionBtnEl = composer.createEl("button", {
-      cls: "mod-cta ah-action-btn",
-      text: "Send"
+    const footerRow = composer.createDiv({ cls: "ah-footer-row" });
+    this.modelSelectEl = footerRow.createEl("select", {
+      cls: "dropdown ah-model-select",
+      attr: { "aria-label": "Select model" }
     });
+    this.populateModelSelect();
+    this.modelSelectEl.addEventListener("change", () => {
+      const value = this.modelSelectEl?.value ?? "";
+      this.modelOverride = value || null;
+      this.refreshHeaderMeta();
+    });
+    this.actionBtnEl = footerRow.createEl("button", {
+      cls: "mod-cta ah-action-btn",
+      attr: { type: "button", "aria-label": "Send" }
+    });
+    this.actionBtnIconEl = this.actionBtnEl.createSpan({ cls: "ah-action-icon" });
+    this.actionBtnLabelEl = this.actionBtnEl.createSpan({ cls: "ah-action-label", text: "Send" });
+    (0, import_obsidian11.setIcon)(this.actionBtnIconEl, "send");
     this.actionBtnEl.addEventListener("click", () => {
       if (this.isRunning) {
         this.runner.stop();
@@ -1869,22 +2185,35 @@ var AgentHarnessView = class extends import_obsidian11.ItemView {
       }
     });
   }
+  syncActiveNoteToggle() {
+    const btn = this.activeNoteBtnEl;
+    if (!btn) return;
+    const { file } = this.getActiveMarkdownContext();
+    btn.toggleClass("is-active", this.useActiveNote);
+    btn.setAttribute("aria-pressed", String(this.useActiveNote));
+    btn.title = this.useActiveNote ? file ? `Active note included: ${file.basename} (click to disable)` : "Active note enabled (no active Markdown note)" : "Include active note (@)";
+  }
   refreshHeaderMeta() {
     const provider = this.plugin.settings.provider;
-    const model = this.plugin.settings.model.trim() || "no model set";
+    const activeModel = this.getEffectiveModel() || "no model set";
     const show = this.plugin.settings.showDefaultModelInSidebar;
+    this.populateModelSelect();
+    this.syncActiveNoteToggle();
+    if (this.useActiveNote) {
+      this.renderContextStrip();
+    }
     if (this.modelEl) {
-      if (!show || !this.plugin.settings.model.trim()) {
+      if (!show || !this.getEffectiveModel()) {
         this.modelEl.setText("");
         this.modelEl.toggleClass("is-hidden", true);
       } else {
-        this.modelEl.setText(model);
-        this.modelEl.title = `Default model (${provider}): ${model}`;
+        this.modelEl.setText(activeModel);
+        this.modelEl.title = `Active model (${provider}): ${activeModel}`;
         this.modelEl.toggleClass("is-hidden", false);
       }
     }
     if (this.readyNoticeEl) {
-      this.readyNoticeEl.setText(`Ready (${provider} \xB7 ${model})`);
+      this.readyNoticeEl.setText(`Ready (${provider} \xB7 ${activeModel})`);
     }
   }
   setStatus(label, running) {
@@ -1896,9 +2225,17 @@ var AgentHarnessView = class extends import_obsidian11.ItemView {
       this.statusEl.toggleClass("is-idle", !running);
     }
     if (this.actionBtnEl) {
-      this.actionBtnEl.setText(running ? "Stop" : "Send");
+      const btnLabel = running ? "Stop" : "Send";
+      this.actionBtnEl.setAttribute("aria-label", btnLabel);
       this.actionBtnEl.toggleClass("mod-warning", running);
       this.actionBtnEl.toggleClass("mod-cta", !running);
+      if (this.actionBtnLabelEl) {
+        this.actionBtnLabelEl.setText(btnLabel);
+      }
+      if (this.actionBtnIconEl) {
+        this.actionBtnIconEl.empty();
+        (0, import_obsidian11.setIcon)(this.actionBtnIconEl, running ? "square" : "send");
+      }
     }
   }
   appendSystemNotice(text) {
@@ -1992,92 +2329,133 @@ Result: ${res}` });
       this.feedEl.scrollTop = this.feedEl.scrollHeight;
     }
   }
+  getActiveMarkdownContext() {
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian11.MarkdownView);
+    const file = view?.file ?? this.lastActiveMarkdownFile ?? void 0;
+    const selection = view?.editor?.getSelection() ?? "";
+    return { file, selection };
+  }
   addAttachedFile(file) {
     if (this.attachedFiles.some((f) => f.path === file.path)) return;
     this.attachedFiles.push(file);
-    this.renderAttachedChips();
+    this.renderContextStrip();
   }
   removeAttachedFile(path) {
     this.attachedFiles = this.attachedFiles.filter((f) => f.path !== path);
-    this.renderAttachedChips();
+    this.renderContextStrip();
   }
   addSelectedSkill(skill) {
     if (this.selectedSkills.some((s) => s.name === skill.name)) return;
     this.selectedSkills.push(skill);
-    this.renderSkillChips();
+    this.renderContextStrip();
   }
   removeSelectedSkill(name) {
     this.selectedSkills = this.selectedSkills.filter((s) => s.name !== name);
-    this.renderSkillChips();
+    this.renderContextStrip();
   }
-  renderSkillChips() {
-    if (!this.skillChipsEl) return;
-    this.skillChipsEl.empty();
-    for (const skill of this.selectedSkills) {
-      const chip = this.skillChipsEl.createDiv({ cls: "ah-chip ah-chip-skill" });
-      const icon = chip.createSpan({ cls: "ah-chip-icon" });
-      (0, import_obsidian11.setIcon)(icon, "sparkles");
-      chip.createSpan({ text: skill.name, cls: "ah-chip-label" });
-      const removeBtn = chip.createEl("button", {
-        text: "\xD7",
-        cls: "ah-chip-remove",
-        attr: { type: "button", "aria-label": `Remove ${skill.name}` }
-      });
-      removeBtn.addEventListener("click", () => this.removeSelectedSkill(skill.name));
+  renderContextStrip() {
+    const container = this.contextChipsEl;
+    if (!container) return;
+    container.empty();
+    const activeFile = this.getActiveMarkdownContext().file;
+    if (this.activeWorkflow) {
+      const workflow = this.activeWorkflow;
+      this.appendContextChip(
+        container,
+        "workflow",
+        "workflow",
+        workflow.name,
+        () => {
+          if (this.activeWorkflow === workflow) {
+            this.activeWorkflow = null;
+            this.renderContextStrip();
+          }
+        },
+        workflow.description ?? workflow.name
+      );
     }
-  }
-  renderAttachedChips() {
-    if (!this.chipsEl) return;
-    this.chipsEl.empty();
+    if (this.useActiveNote && activeFile) {
+      this.appendContextChip(
+        container,
+        "note",
+        "at-sign",
+        activeFile.basename,
+        () => {
+          this.useActiveNote = false;
+          this.syncActiveNoteToggle();
+          this.renderContextStrip();
+        },
+        `${activeFile.path} (active note @)`
+      );
+    }
     for (const file of this.attachedFiles) {
-      const chip = this.chipsEl.createDiv({ cls: "ah-chip" });
-      chip.createSpan({ text: file.basename, cls: "ah-chip-label" });
-      const removeBtn = chip.createEl("button", {
-        text: "\xD7",
-        cls: "ah-chip-remove",
-        attr: { type: "button", "aria-label": `Remove ${file.basename}` }
-      });
-      removeBtn.addEventListener("click", () => this.removeAttachedFile(file.path));
+      const isActive = activeFile?.path === file.path;
+      this.appendContextChip(
+        container,
+        "note",
+        isActive ? "file-check" : "file-text",
+        file.basename,
+        () => this.removeAttachedFile(file.path),
+        isActive ? `${file.path} (active note)` : file.path
+      );
+    }
+    for (const skill of this.selectedSkills) {
+      this.appendContextChip(
+        container,
+        "skill",
+        "sparkles",
+        skill.name,
+        () => this.removeSelectedSkill(skill.name),
+        skill.description ?? skill.name
+      );
     }
   }
-  renderWorkflowChip() {
-    if (!this.workflowChipEl) return;
-    this.workflowChipEl.empty();
-    if (!this.activeWorkflow) return;
-    const chip = this.workflowChipEl.createDiv({ cls: "ah-chip ah-chip-workflow" });
+  appendContextChip(parent, kind, iconName, label, onRemove, title) {
+    const chip = parent.createDiv({ cls: `ah-chip ah-chip-${kind}` });
     const icon = chip.createSpan({ cls: "ah-chip-icon" });
-    (0, import_obsidian11.setIcon)(icon, "workflow");
-    chip.createSpan({ text: this.activeWorkflow.name, cls: "ah-chip-label" });
+    (0, import_obsidian11.setIcon)(icon, iconName);
+    const text = chip.createSpan({ cls: "ah-chip-label", text: label });
+    text.title = title ?? label;
     const removeBtn = chip.createEl("button", {
       text: "\xD7",
       cls: "ah-chip-remove",
-      attr: { type: "button", "aria-label": `Remove workflow ${this.activeWorkflow.name}` }
+      attr: { type: "button", "aria-label": `Remove ${label}` }
     });
-    removeBtn.addEventListener("click", () => {
-      this.activeWorkflow = null;
-      this.renderWorkflowChip();
-    });
+    removeBtn.addEventListener("click", onRemove);
   }
   async handleRun() {
+    const effectiveModel = this.getEffectiveModel();
+    const runSettings = effectiveModel ? { ...this.plugin.settings, model: effectiveModel } : this.plugin.settings;
     if (!this.inputEl || this.isRunning) return;
     const prompt = this.inputEl.value.trim();
-    if (!prompt) return;
+    if (!prompt && !this.activeWorkflow) return;
     this.inputEl.value = "";
     const allSkills = await loadVaultSkills(this.app, this.plugin.settings.skillsFolder);
     const autoSkills = selectActiveSkills(allSkills, prompt, {
       enabledIds: this.plugin.settings.enabledSkillIds,
       autoMatch: this.plugin.settings.autoMatchSkills
     });
+    const workflowSkills = this.activeWorkflow?.skills ? allSkills.filter((s) => this.activeWorkflow.skills.includes(s.name)) : [];
     const skillMap = /* @__PURE__ */ new Map();
-    for (const s of [...this.selectedSkills, ...autoSkills]) {
+    for (const s of [...this.selectedSkills, ...workflowSkills, ...autoSkills]) {
       skillMap.set(s.name, s);
     }
     const activeSkills = Array.from(skillMap.values());
     if (activeSkills.length > 0) {
       this.appendSystemNotice(`Skills active: ${activeSkills.map((s) => s.name).join(", ")}`);
     }
-    const attachedNotes = [];
+    const { file: activeFile, selection } = this.getActiveMarkdownContext();
+    const shouldIncludeActiveNote = Boolean(activeFile) && (this.useActiveNote || Boolean(this.activeWorkflow?.includeActiveNote));
+    const filesByPath = /* @__PURE__ */ new Map();
+    if (shouldIncludeActiveNote && activeFile) {
+      filesByPath.set(activeFile.path, activeFile);
+    }
     for (const file of this.attachedFiles) {
+      filesByPath.set(file.path, file);
+    }
+    const filesToRead = Array.from(filesByPath.values());
+    const attachedNotes = [];
+    for (const file of filesToRead) {
       try {
         const content = await this.app.vault.cachedRead(file);
         attachedNotes.push({ path: file.path, content });
@@ -2090,11 +2468,23 @@ Result: ${res}` });
         `Context attached: ${attachedNotes.map((n) => n.path).join(", ")}`
       );
     }
+    let effectivePrompt = prompt;
+    if (this.activeWorkflow) {
+      const activeNoteCtx = activeFile ? attachedNotes.find((n) => n.path === activeFile.path) : attachedNotes[0];
+      effectivePrompt = renderWorkflowPrompt(this.activeWorkflow, {
+        userPrompt: prompt,
+        activeNotePath: activeNoteCtx?.path ?? activeFile?.path,
+        activeNoteContent: activeNoteCtx?.content,
+        selectionText: selection,
+        attachedNotePaths: attachedNotes.map((n) => n.path)
+      });
+      this.appendSystemNotice(`Workflow: ${this.activeWorkflow.name}`);
+    }
     let lastAssistantText = "";
     let lastReasoning;
     await this.runner.run(
-      prompt,
-      this.plugin.settings,
+      effectivePrompt,
+      runSettings,
       {
         onStatusChange: (label, running) => this.setStatus(label, running),
         onUserMessage: (text) => this.appendMessage("user", text),
@@ -2112,6 +2502,8 @@ Result: ${res}` });
       activeSkills,
       attachedNotes
     );
+    this.activeWorkflow = null;
+    this.renderContextStrip();
     let savedPath = null;
     if (!this.plugin.settings.saveConversationsAsMarkdown) {
       console.debug("[AgentHarness] Markdown conversation saving is disabled.");
@@ -2127,12 +2519,12 @@ Result: ${res}` });
             includeReasoning: this.plugin.settings.saveReasoningInMarkdown
           },
           {
-            userPrompt: prompt,
+            userPrompt: prompt || effectivePrompt,
             assistantText: lastAssistantText,
             reasoning: lastReasoning,
             skillsUsed: activeSkills.map((s) => s.name),
-            provider: this.plugin.settings.provider,
-            model: this.plugin.settings.model
+            provider: runSettings.provider,
+            model: runSettings.model
           }
         );
         if (savedPath) {
@@ -2150,8 +2542,8 @@ Result: ${res}` });
         await this.vectorMemory.upsertMemory(this.app, memConfig, {
           id: savedPath ?? `turn-${Date.now()}`,
           source: "conversation",
-          title: prompt.slice(0, 60),
-          text: `User: ${prompt}
+          title: (prompt || effectivePrompt).slice(0, 60),
+          text: `User: ${prompt || effectivePrompt}
 Assistant: ${lastAssistantText}`
         });
       } catch (err) {
@@ -2161,12 +2553,325 @@ Assistant: ${lastAssistantText}`
   }
 };
 
+// src/editor/NoteInlineSuggest.ts
+var import_obsidian12 = require("obsidian");
+var NoteInlineSuggest = class extends import_obsidian12.EditorSuggest {
+  constructor(app, plugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+  plugin;
+  enabled = true;
+  vectorMemory = new VaultVectorMemory();
+  cachedSkills = [];
+  cachedWorkflows = [];
+  lastCacheRefresh = 0;
+  activeCompletionRequest = 0;
+  manualCompletionTrigger = false;
+  async setEnabled(next, _editor) {
+    this.enabled = next;
+    if (!next) {
+      this.activeCompletionRequest++;
+      this.close();
+      return;
+    }
+    await this.refreshCaches();
+  }
+  requestSentenceCompletion(editor) {
+    if (!this.enabled) {
+      new import_obsidian12.Notice("Inline suggestions are disabled.");
+      return;
+    }
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian12.MarkdownView);
+    const targetEditor = editor ?? view?.editor;
+    const file = view?.file;
+    if (!targetEditor || !file || file.extension !== "md") {
+      new import_obsidian12.Notice("Open a Markdown note to autocomplete.");
+      return;
+    }
+    this.manualCompletionTrigger = true;
+    const cursor = targetEditor.getCursor();
+    const suggestInternal = this;
+    if (typeof suggestInternal.trigger === "function") {
+      suggestInternal.trigger(targetEditor, file, true);
+      return;
+    }
+    if (cursor.ch > 0) {
+      targetEditor.setCursor({ line: cursor.line, ch: cursor.ch - 1 });
+      targetEditor.setCursor(cursor);
+    } else {
+      targetEditor.setCursor(cursor);
+    }
+  }
+  async refreshCaches() {
+    const now = Date.now();
+    if (now - this.lastCacheRefresh < 5e3 && this.cachedSkills.length > 0) {
+      return;
+    }
+    this.lastCacheRefresh = now;
+    const settings = this.plugin.settings;
+    const [skills, vaultWorkflows] = await Promise.all([
+      loadVaultSkills(this.app, settings.skillsFolder).catch(() => []),
+      loadVaultWorkflows(this.app, settings.workflowsFolder, DEFAULT_WORKFLOWS).catch(
+        () => DEFAULT_WORKFLOWS
+      )
+    ]);
+    this.cachedSkills = skills;
+    this.cachedWorkflows = [...settings.customWorkflows ?? [], ...vaultWorkflows];
+  }
+  onTrigger(cursor, editor, file) {
+    if (!this.enabled || file.extension !== "md") {
+      return null;
+    }
+    const lineText = editor.getLine(cursor.line);
+    const linePrefix = lineText.slice(0, cursor.ch);
+    if (this.manualCompletionTrigger) {
+      this.manualCompletionTrigger = false;
+      console.debug("[NoteInlineSuggest] Manual completion triggered", { linePrefix });
+      return {
+        start: cursor,
+        end: cursor,
+        query: "__complete__:"
+      };
+    }
+    if (linePrefix.endsWith("  ")) {
+      console.debug("[NoteInlineSuggest] double-space trigger matched", { linePrefix });
+      return {
+        start: { line: cursor.line, ch: cursor.ch - 2 },
+        end: cursor,
+        query: "__complete__:strip"
+      };
+    }
+    const tokenMatch = /(?:^|\s)([@/$])([^\n@/$]*)$/.exec(linePrefix);
+    if (tokenMatch) {
+      const trigger = tokenMatch[1];
+      const query = tokenMatch[2] ?? "";
+      const isValid = trigger === "@" ? query.length <= 60 : !/\s/.test(query);
+      if (isValid) {
+        const startCh = cursor.ch - (trigger.length + query.length);
+        return {
+          start: { line: cursor.line, ch: startCh },
+          end: cursor,
+          query: `${trigger}${query}`
+        };
+      }
+    }
+    return null;
+  }
+  async getSuggestions(context) {
+    const rawQuery = context.query;
+    if (rawQuery.startsWith("__complete__:")) {
+      return await this.getSentenceCompletions(context);
+    }
+    await this.refreshCaches();
+    const trigger = rawQuery[0];
+    const query = rawQuery.slice(1).trim();
+    if (trigger === "@") {
+      return await this.getSemanticNoteSuggestions(query, context.file.path);
+    }
+    if (trigger === "$") {
+      const q = query.toLowerCase();
+      return this.cachedSkills.filter(
+        (s) => s.name.toLowerCase().includes(q) || (s.description ?? "").toLowerCase().includes(q)
+      ).slice(0, 10).map((skill) => ({
+        kind: "skill",
+        id: skill.name,
+        label: skill.name,
+        subtitle: skill.description,
+        skill
+      }));
+    }
+    if (trigger === "/") {
+      const q = query.toLowerCase();
+      const pool = this.cachedWorkflows.length ? this.cachedWorkflows : DEFAULT_WORKFLOWS;
+      return pool.filter(
+        (w) => w.name.toLowerCase().includes(q) || (w.description ?? "").toLowerCase().includes(q)
+      ).slice(0, 10).map((workflow) => ({
+        kind: "workflow",
+        id: workflow.id,
+        label: workflow.name,
+        subtitle: workflow.description,
+        workflow
+      }));
+    }
+    return [];
+  }
+  async getSemanticNoteSuggestions(query, activePath) {
+    const allFiles = this.app.vault.getMarkdownFiles().filter((f) => f.path !== activePath);
+    const filesByPath = new Map(allFiles.map((f) => [f.path, f]));
+    if (query.length < 2) {
+      return allFiles.sort((a, b) => b.stat.mtime - a.stat.mtime).slice(0, 10).map((file) => ({
+        kind: "note",
+        id: file.path,
+        label: file.basename,
+        subtitle: file.path,
+        file
+      }));
+    }
+    const results = [];
+    const seen = /* @__PURE__ */ new Set();
+    const memConfig = getVectorMemoryConfig(this.plugin.settings);
+    if (memConfig.enabled) {
+      try {
+        const hits = (await this.vectorMemory.search(this.app, memConfig, query)).slice(
+          0,
+          8
+        );
+        for (const hit of hits) {
+          const path = hit.path ?? hit.id ?? "";
+          const file = filesByPath.get(path);
+          if (!file || seen.has(file.path)) continue;
+          seen.add(file.path);
+          results.push({
+            kind: "note",
+            id: file.path,
+            label: file.basename,
+            subtitle: typeof hit.score === "number" ? `${file.path} \xB7 ${Math.round(hit.score * 100)}% match` : file.path,
+            score: hit.score,
+            file
+          });
+        }
+      } catch (err) {
+        console.warn("[NoteInlineSuggest] Vector search fallback to lexical:", err);
+      }
+    }
+    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const lexical = allFiles.filter((f) => {
+      if (seen.has(f.path)) return false;
+      const haystack = `${f.basename} ${f.path}`.toLowerCase();
+      return tokens.every((t) => haystack.includes(t));
+    }).sort((a, b) => b.stat.mtime - a.stat.mtime).slice(0, Math.max(0, 10 - results.length)).map((file) => ({
+      kind: "note",
+      id: file.path,
+      label: file.basename,
+      subtitle: file.path,
+      file
+    }));
+    return [...results, ...lexical].slice(0, 10);
+  }
+  async getSentenceCompletions(context) {
+    const requestId = ++this.activeCompletionRequest;
+    const { editor, start } = context;
+    const fromLine = Math.max(0, start.line - 25);
+    const previousLines = fromLine < start.line ? editor.getRange({ line: fromLine, ch: 0 }, { line: start.line, ch: 0 }) : "";
+    const currentLine = editor.getLine(start.line).slice(0, start.ch);
+    const trimmed = `${previousLines}${currentLine}`.trim();
+    console.debug("[NoteInlineSuggest] Context sent to model:", {
+      lineNumber: start.line,
+      currentLine,
+      totalChars: trimmed.length
+    });
+    if (!trimmed) {
+      new import_obsidian12.Notice("Sentence completion: no text found before cursor.");
+      return [];
+    }
+    const s = this.plugin.settings;
+    const baseUrl = String(
+      s.baseUrl ?? s.endpoint ?? s.apiBaseUrl ?? s.serverUrl ?? "http://localhost:1234/v1"
+    ).replace(/\/+$/, "");
+    const settings = this.plugin.settings;
+    const model = settings.inlineCompletionModel?.trim() || settings.model?.trim() || "";
+    const apiKey = String(s.apiKey ?? "").trim();
+    if (!model) {
+      new import_obsidian12.Notice("Sentence completion: no model set in Agent Harness settings.");
+      return [];
+    }
+    const url = baseUrl.endsWith("/chat/completions") ? baseUrl : `${baseUrl}/chat/completions`;
+    const headers = { "Content-Type": "application/json" };
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+    const cleanedContext = trimmed.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/, "").trim();
+    if (!cleanedContext) {
+      return [];
+    }
+    try {
+      const res = await (0, import_obsidian12.requestUrl)({
+        url,
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          max_tokens: 120,
+          reasoning_effort: "none",
+          chat_template_kwargs: { enable_thinking: false },
+          messages: [
+            {
+              role: "system",
+              content: "Continue the user\u2019s sentence naturally from the exact cursor position. Return ONLY the continuation words\u2014do NOT repeat the last words the user already typed. Maximum 1 sentence, no quotes, no preamble."
+            },
+            { role: "user", content: cleanedContext }
+          ]
+        })
+      });
+      const msg = res.json?.choices?.[0]?.message;
+      let text = String(msg?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").replace(/<think>[\s\S]*$/gi, "").trim();
+      const lastLine = currentLine.trim();
+      if (lastLine && text.toLowerCase().startsWith(lastLine.toLowerCase())) {
+        text = text.slice(lastLine.length).replace(/^\s+/, "");
+      }
+      if (!text) {
+        new import_obsidian12.Notice("Completion returned empty content.");
+        return [];
+      }
+      new import_obsidian12.Notice(`Completion ready: ${text.slice(0, 60)}\u2026`);
+      return [
+        {
+          kind: "completion",
+          id: `completion-${Date.now()}`,
+          label: text,
+          subtitle: "AI sentence completion",
+          completionText: text
+        }
+      ];
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      new import_obsidian12.Notice(`Sentence completion failed: ${msg}`);
+      return [];
+    }
+  }
+  renderSuggestion(item, el) {
+    el.addClass("ah-editor-suggest-item");
+    const titleEl = el.createDiv({ cls: "ah-editor-suggest-title" });
+    if (item.kind === "completion") {
+      titleEl.setText(item.label);
+    } else {
+      const prefix = item.kind === "note" ? "[[ " : item.kind === "skill" ? "Skill: " : "Workflow: ";
+      titleEl.setText(`${prefix}${item.label}${item.kind === "note" ? " ]]" : ""}`);
+    }
+    if (item.subtitle) {
+      el.createDiv({ cls: "ah-editor-suggest-sub", text: item.subtitle });
+    }
+  }
+  selectSuggestion(item, _evt) {
+    const ctx = this.context;
+    if (!ctx) return;
+    let replacement = "";
+    if (item.kind === "note" && item.file) {
+      replacement = this.app.fileManager.generateMarkdownLink(item.file, ctx.file.path);
+    } else if (item.kind === "skill" && item.skill) {
+      replacement = `\`skill:${item.skill.name}\``;
+    } else if (item.kind === "workflow" && item.workflow) {
+      replacement = item.workflow.promptTemplate;
+    } else if (item.kind === "completion" && item.completionText) {
+      const needsSpace = ctx.start.ch > 0 && !/\s$/.test(ctx.editor.getLine(ctx.start.line).slice(0, ctx.start.ch));
+      replacement = `${needsSpace ? " " : ""}${item.completionText}`;
+    }
+    ctx.editor.replaceRange(replacement, ctx.start, ctx.end);
+    ctx.editor.setCursor({
+      line: ctx.start.line,
+      ch: ctx.start.ch + replacement.length
+    });
+    this.close();
+  }
+};
+
 // src/main.ts
 function normalizeSkillsFolder2(folder) {
   const cleaned = (folder ?? "").trim().replace(/^\/+|\/+$/g, "");
-  return cleaned ? (0, import_obsidian12.normalizePath)(cleaned) : "Skills";
+  return cleaned ? (0, import_obsidian13.normalizePath)(cleaned) : "Skills";
 }
-var AgentHarnessPlugin = class extends import_obsidian12.Plugin {
+var AgentHarnessPlugin = class extends import_obsidian13.Plugin {
+  noteSuggest = null;
   settings = { ...DEFAULT_SETTINGS };
   async onload() {
     await this.loadSettings();
@@ -2175,6 +2880,8 @@ var AgentHarnessPlugin = class extends import_obsidian12.Plugin {
       AGENT_HARNESS_VIEW_TYPE,
       (leaf) => new AgentHarnessView(leaf, this)
     );
+    this.noteSuggest = new NoteInlineSuggest(this.app, this);
+    this.registerEditorSuggest(this.noteSuggest);
     this.addRibbonIcon("bot", "Open Agent Harness", () => {
       void this.activateSidebarView();
     });
@@ -2183,6 +2890,28 @@ var AgentHarnessPlugin = class extends import_obsidian12.Plugin {
       name: "Open Agent Harness in sidebar",
       callback: () => {
         void this.activateSidebarView();
+      }
+    });
+    this.addCommand({
+      id: "toggle-note-inline-suggest",
+      name: "Toggle inline typing suggestions in active note",
+      editorCallback: (editor, _ctx) => {
+        if (!this.noteSuggest) return;
+        const next = !this.noteSuggest.enabled;
+        void this.noteSuggest.setEnabled(next, editor);
+        new import_obsidian13.Notice(
+          next ? "Inline note suggestions ON (type @, $, or })" : "Inline note suggestions OFF"
+        );
+      }
+    });
+    this.addCommand({
+      id: "complete-sentence-inline",
+      name: "Toggle inline sentence autocomplete",
+      editorCallback: (editor) => {
+        if (!this.noteSuggest) return;
+        const next = !this.noteSuggest.enabled;
+        void this.noteSuggest.setEnabled(next, editor);
+        new import_obsidian13.Notice(`Inline autocomplete ${next ? "enabled" : "disabled"}.`);
       }
     });
   }
@@ -2198,11 +2927,7 @@ var AgentHarnessPlugin = class extends import_obsidian12.Plugin {
   }
   async saveSettings() {
     await this.saveData(this.settings);
-    for (const leaf of this.app.workspace.getLeavesOfType(AGENT_HARNESS_VIEW_TYPE)) {
-      if (leaf.view instanceof AgentHarnessView) {
-        leaf.view.refreshHeaderMeta();
-      }
-    }
+    this.refreshSidebarHeaderMeta();
   }
   async activateSidebarView() {
     const { workspace } = this.app;
@@ -2216,6 +2941,30 @@ var AgentHarnessPlugin = class extends import_obsidian12.Plugin {
     }
     await workspace.revealLeaf(leaf);
     return leaf;
+  }
+  async activateInlineView() {
+    const view = this.app.workspace.getActiveViewOfType(import_obsidian13.MarkdownView);
+    if (!view) {
+      new import_obsidian13.Notice("Open a Markdown note to use inline suggestions.");
+      return;
+    }
+    if (!this.noteSuggest) {
+      this.noteSuggest = new NoteInlineSuggest(this.app, this);
+      this.registerEditorSuggest(this.noteSuggest);
+    }
+    const next = !this.noteSuggest.enabled;
+    await this.noteSuggest.setEnabled(next, view.editor);
+    new import_obsidian13.Notice(
+      next ? "Inline note suggestions ON (type @, $, or })" : "Inline note suggestions OFF"
+    );
+  }
+  refreshSidebarHeaderMeta() {
+    for (const leaf of this.app.workspace.getLeavesOfType(AGENT_HARNESS_VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof AgentHarnessView) {
+        view.refreshHeaderMeta();
+      }
+    }
   }
 };
 // Annotate the CommonJS export names for ESM import in node:
